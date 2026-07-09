@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>光伏智云管理系统 · 架构优化方案 V3</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --accent: #3b82f6;
+    --accent-light: #dbeafe;
+    --danger: #ef4444;
+    --danger-light: #fef2f2;
+    --warning: #f59e0b;
+    --warning-light: #fffbeb;
+    --success: #10b981;
+    --success-light: #ecfdf5;
+    --text: #1e293b;
+    --text-secondary: #64748b;
+    --text-muted: #94a3b8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 32px 24px;
+  }
+  .container { max-width: 960px; margin: 0 auto; }
+
+  /* 头部 */
+  header {
+    text-align: center;
+    padding: 40px 0 32px;
+  }
+  header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  header .subtitle {
+    color: var(--text-secondary);
+    margin-top: 6px;
+    font-size: 15px;
+  }
+  header .meta {
+    margin-top: 16px;
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  header .meta span {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 3px 12px;
+    border-radius: 20px;
+  }
+
+  /* 摘要卡片 */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+  .summary-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+  }
+  .summary-card .num {
+    font-size: 24px;
+    font-weight: 700;
+  }
+  .summary-card .label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+  .summary-card.p0 .num { color: var(--danger); }
+  .summary-card.p1 .num { color: var(--warning); }
+  .summary-card.p2 .num { color: var(--accent); }
+
+  /* 阶段导航 */
+  .phase-nav {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+  .phase-nav a {
+    text-decoration: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    transition: all 0.15s;
+  }
+  .phase-nav a:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* 阶段块 */
+  .phase {
+    margin-bottom: 36px;
+  }
+  .phase-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--border);
+  }
+  .phase-header .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .badge.p0 { background: var(--danger-light); color: var(--danger); }
+  .badge.p1 { background: var(--warning-light); color: var(--warning); }
+  .badge.p2 { background: var(--accent-light); color: var(--accent); }
+  .phase-header h2 {
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .phase-header .goal {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-left: auto;
+  }
+
+  /* 卡片 */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 14px;
+    transition: box-shadow 0.15s;
+  }
+  .card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .card h3 {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  .card .subtitle-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .card .file-tag {
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 8px;
+    color: var(--text-secondary);
+  }
+  .card .severity-tag {
+    font-size: 11px;
+    font-weight: 500;
+    border-radius: 4px;
+    padding: 1px 8px;
+  }
+  .severity-tag.high { background: var(--danger-light); color: var(--danger); }
+  .severity-tag.medium { background: var(--warning-light); color: var(--warning); }
+  .severity-tag.low { background: var(--accent-light); color: var(--accent); }
+
+  .card .problem { color: var(--text-secondary); margin-bottom: 8px; }
+  .card .solution { margin-top: 8px; }
+  .card .solution h4 {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--success);
+  }
+  .card .solution ol, .card .solution ul {
+    padding-left: 18px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .card .solution li { margin-bottom: 3px; }
+  .card .before-after {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .code-block {
+    background: #1e293b;
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-x: auto;
+    margin-top: 6px;
+  }
+  .code-block .comment { color: #94a3b8; }
+  .code-block .key { color: #93c5fd; }
+  .code-block .str { color: #a7f3d0; }
+  .code-block .del { color: #fca5a5; text-decoration: line-through; }
+  .code-block .add { color: #86efac; }
+
+  /* 收益行 */
+  .benefit {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+    font-size: 13px;
+  }
+  .benefit-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .benefit-item .icon { font-size: 14px; }
+  .benefit-item .count { color: var(--accent); font-weight: 600; }
+
+  /* 表格 */
+  .compact-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-top: 10px;
+  }
+  .compact-table th {
+    text-align: left;
+    padding: 6px 8px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+  }
+  .compact-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* 图例 */
+  .legend {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+
+  footer {
+    text-align: center;
+    padding: 40px 0 20px;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- 头部 -->
+<header>
+  <h1>☀️ 光伏智云管理系统 · 架构优化方案 V3</h1>
+  <p class="subtitle">基于 Matt Pocock 模块 E 全面代码审查 · 分层·去债务·提覆盖</p>
+  <div class="meta">
+    <span>📅 2026-06-27</span>
+    <span>📂 代码库 ~12,849 行 · 91 文件</span>
+    <span>🔬 已发现 6 处架构违规 · 3 处透传层 · 8 项技术债务</span>
+  </div>
+</header>
+
+<!-- 摘要 -->
+<div class="summary-grid">
+  <div class="summary-card p0"><div class="num">1</div><div class="label">P0 · 阶段 1（P0 优先）</div></div>
+  <div class="summary-card p1"><div class="num">5</div><div class="label">P1 · 阶段 2</div></div>
+  <div class="summary-card p2"><div class="num">4</div><div class="label">P2 · 阶段 3</div></div>
+  <div class="summary-card" style="border-color: var(--success);"><div class="num" style="color:var(--success)">2</div><div class="label">阶段 4 · 收尾</div></div>
+</div>
+
+<p style="margin-bottom:24px;color:var(--text-secondary);font-size:14px;">
+本次优化遵循 <strong>「先止血，再健身，后美容」</strong> 的原则，分为 4 个阶段递进执行。
+每个阶段都有独立的测试验收标准，确保不破坏现有功能的稳定性。
+</p>
+
+<div class="legend">
+  <span class="legend-item"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--danger);"></span> P0 · 架构违规/数据风险</span>
+  <span class="legend-item"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--warning);"></span> P1 · 设计债务/可维护性</span>
+  <span class="legend-item"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent);"></span> P2 · 代码整洁/可读性</span>
+</div>
+
+<!-- 导航锚点 -->
+<div class="phase-nav">
+  <a href="#phase1">阶段 1 止血</a>
+  <a href="#phase2">阶段 2 健身</a>
+  <a href="#phase3">阶段 3 美容</a>
+  <a href="#phase4">阶段 4 启航</a>
+  <a href="#metrics">指标对比</a>
+</div>
+
+<!-- ==================== 阶段 1 ==================== -->
+<div class="phase" id="phase1">
+<div class="phase-header">
+  <span class="badge p0">P0</span>
+  <h2>阶段 1 · 架构止血</h2>
+  <span class="goal">目标：消除架构违规、统一数据访问模式、移除危险依赖</span>
+</div>
+
+<div class="card">
+  <h3>T1.1 修复 config.py 反向依赖 services</h3>
+  <div class="subtitle-row">
+    <span class="file-tag">config.py</span>
+    <span class="severity-tag high">架构违规</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong>config.py（配置层）调用了 <code>services.device_service</code>（业务层），形成反向依赖。
+    同时 <code>services/project_service.py</code> 又 import config，构成隐式循环依赖。
+    config.py 中的 4 个模块级可变列表（PV_MODULE_LIST, INVERTER_LIST 等）充当了"运行时数据仓库"。
+  </div>
+  <div class="solution">
+    <h4>✅ 解决方案</h4>
+    <ol>
+      <li>将 <code>_ensure_loaded()</code> 惰性加载逻辑整个移入 <code>services/device_service.py</code></li>
+      <li>新增 <code>DeviceSpecLoader</code> 单例类替代模块级全局变量</li>
+      <li>config.py 中只保留 <code>STYLE_SHEET</code>、路径常量、配置 dataclass</li>
+      <li>所有引用 <code>from config import PV_MODULE_LIST</code> 的地方改为 <code>DeviceSpecLoader().get_modules()</code></li>
+    </ol>
+  </div>
+  <div class="before-after">
+    <div>
+      <div style="font-size:12px;font-weight:600;margin-bottom:4px;">当前（违规）</div>
+      <div class="code-block">
+        <span class="comment"># config.py — 配置层反向依赖业务层</span><br>
+        <span class="key">from</span> services.device_service <span class="key">import</span> load_pv_module_list<br><br>
+        PV_MODULE_LIST: <span class="key">list</span>[PVModule] = []<br>
+        <span class="key">def</span> <span class="add">_ensure_loaded</span>():<br>
+        &nbsp;&nbsp;...
+      </div>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:600;margin-bottom:4px;">优化后</div>
+      <div class="code-block">
+        <span class="comment"># config.py — 纯配置，零 import services</span><br>
+        PROJECT_ROOT = os.path.dirname(...)<br>
+        <span class="key">class</span> WindowConfig: ...<br>
+        <span class="key">class</span> PanelConfig: ...<br><br>
+        <span class="comment"># services/device_service.py</span><br>
+        <span class="key">class</span> DeviceSpecLoader:<br>
+        &nbsp;&nbsp;<span class="key">def</span> get_modules(): ...<br>
+        &nbsp;&nbsp;<span class="key">def</span> get_inverters(): ...
+      </div>
+    </div>
+  </div>
+  <div class="benefit">
+    <span class="benefit-item"><span class="icon">📐</span> 消除 1 处架构违规、1 处循环依赖风险</span>
+    <span class="benefit-item"><span class="icon">🧪</span> DeviceSpecLoader 可被 mock 独立测试</span>
+    <span class="benefit-item"><span class="icon">📦</span> 4 个模块级可变列表 → 1 个单例服务</span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>T1.2 移除 Tab 直连 DB 的架构违规</h3>
+  <div class="subtitle-row">
+    <span class="file-tag">tabs/dashboard_tab.py</span>
+    <span class="file-tag">tabs/cost_tab.py</span>
+    <span class="severity-tag high">分层违反</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong><code>dashboard_tab.py</code> 直接调用 <code>from db import get_materials_stats</code>，
+    <code>cost_tab.py</code> 同理。Tab 是 UI 层，不应直接感知 SQLite 存在。
+    目前这 2 处直连是 <strong>剩余的已知违规</strong>，之前已有清理但仍有残留。
+  </div>
+  <div class="solution">
+    <h4>✅ 解决方案</h4>
+    <ol>
+      <li>在 <code>services/project_service.py</code> 新增 <code>get_dashboard_stats()</code> 方法，包装所有 Tab 需要的统计查询</li>
+      <li>在 <code>services/inventory_service.py</code> 新增 <code>get_cost_summary()</code> 方法（如果已有则补充）</li>
+      <li>Tab 通过 EventBus 或 <code>self._main_window.get_service()</code> 访问 services</li>
+    </ol>
+  </div>
+  <div class="benefit">
+    <span class="benefit-item"><span class="icon">🔌</span> 消除最后 2 处 UI→DB 直连</span>
+    <span class="benefit-item"><span class="icon">🧪</span> 统计查询可独立单元测试</span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>T1.3 统一 Project 数据模型 — 结束双份维护</h3>
+  <div class="subtitle-row">
+    <span class="file-tag">models.py:330-418 (88 行双份同步代码)</span>
+    <span class="severity-tag high">设计债务</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong>Project 模型同时维护 2 套数据表示：① 22 个扁平字段（user_name, gender, bank_card 等）② 4 个领域 dataclass（CustomerInfo, CompanyInfo, BankInfo, ProjectProgress）。
+    通过 <code>_sync_flat_to_domain()</code> 和 <code>_sync_domain_to_flat()</code> 在两者之间同步，
+    共 88 行同步代码。这是 <strong>过渡期遗留债务</strong>，且 <code>payments</code> 和 <code>inter_payments</code> 使用 <code>List[Dict]</code> 而非已定义的强类型。
+  </div>
+  <div class="solution">
+    <h4>✅ 解决方案 — 分 2 步走</h4>
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:6px;"><strong>第一步（本阶段，低风险）：</strong></p>
+    <ol>
+      <li>确认 JSON 存储中是否不再有旧版扁平字段的写入方</li>
+      <li>将 <code>to_dict()</code> 的输出主源从"扁平字段"切换为"领域对象"</li>
+      <li>保留 <code>from_dict()</code> 的向后兼容逻辑</li>
+      <li>删除 <code>_sync_flat_to_domain()</code> 和 <code>_sync_domain_to_flat()</code></li>
+      <li>将 <code>payments</code> 改为 <code>List[PaymentRecord]</code>, <code>pay_info</code> 改为 <code>PayInfo</code> 等</li>
+    </ol>
+    <p style="font-size:13px;color:var(--text-secondary);margin-top:6px;"><strong>第二步（阶段 2）：</strong> 逐个修复所有引用扁平字段的 Tab UI 代码，改为调用领域对象</p>
+  </div>
+  <div class="benefit">
+    <span class="benefit-item"><span class="icon">✂️</span> 删除 88 行同步代码</span>
+    <span class="benefit-item"><span class="icon">🏛️</span> 强类型 payments 消除运行时 key 拼写错误</span>
+    <span class="benefit-item"><span class="icon">🧪</span> 序列化路径可预测</span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>T1.4 移除 db/_state.py 透传层</h3>
+  <div class="subtitle-row">
+    <span class="file-tag">db/_state.py (49 行)</span>
+    <span class="severity-tag medium">透传冗余</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong><code>db/_state.py</code> 内容仅为 <code>from db.pool import ...</code> 的纯透传导出，
+    所有子模块导入时都需经过这层间接跳转。这是 db 层内部的"装饰性"间接层，增加认知负担。
+  </div>
+  <div class="solution">
+    <h4>✅ 解决方案</h4>
+    <ol>
+      <li>将所有 <code>from db._state import get_connection, DB_PATH</code> 改为 <code>from db.pool import get_connection, DB_PATH</code></li>
+      <li>将 <code>_state.py</code> 中的路径常量（OLD_PROJECTS_JSON, OLD_INVENTORY_DB）移至 <code>config.py</code></li>
+      <li>删除 <code>_state.py</code></li>
+    </ol>
+  </div>
+  <div class="benefit">
+    <span class="benefit-item"><span class="icon">🗑️</span> 删除 1 个冗余文件</span>
+    <span class="benefit-item"><span class="icon">🔗</span> 进口路径减少 1 层跳转</span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>T1.5 废弃 db/pool.py 中旧版 ConnectionPool</h3>
+  <div class="subtitle-row">
+    <span class="file-tag">db/pool.py:123-207 (85 行)</span>
+    <span class="severity-tag medium">死代码</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong><code>pool.py</code> 包含已废弃的 <code>ConnectionPool</code> 类（实现连接缓存池），
+    生产代码已使用简化的 <code>get_connection()</code> 上下文管理器。这 85 行代码仅在 <code>test_db_pool.py</code> 中引用。
+  </div>
+  <div class="solution">
+    <h4>✅ 解决方案</h4>
+    <ol>
+      <li>将 <code>ConnectionPool</code> 移入 <code>db/compat.py</code> 或直接删除（如果测试已不依赖）</li>
+      <li>确认 <code>test_db_pool.py</code> 中哪些用例依赖 <code>ConnectionPool</code>，改为直接测试 <code>get_connection()</code></li>
+      <li>标记 <code>pool.py</code> 为纯上下文管理器，暴露最小接口</li>
+    </ol>
+  </div>
+  <div class="benefit">
+    <span class="benefit-item"><span class="icon">✂️</span> 减少 85 行死代码</span>
+    <span class="benefit-item"><span class="icon">🧹</span> pool.py 接口从 3 个导出降为 1 个</span>
+  </div>
+</div>
+
+</div><!-- /阶段1 -->
+
+<!-- ==================== 阶段 2 ==================== -->
+<div class="phase" id="phase2">
+<div class="phase-header">
+  <span class="badge p1">P1</span>
+  <h2>阶段 2 · 服务层健身</h2>
+  <span class="goal">目标：深化浅模块、填补测试空白、统一服务层入口</span>
+</div>
+
+<div class="card">
+  <h3>T2.1 深化 device_service.py — 结束纯透传</h3>
+  <div class="subtitle-row">
+    <span class="file-tag">services/device_service.py (70 行)</span>
+    <span class="severity-tag medium">浅模块</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong><code>device_service.py</code> 的 70 行中超过 50 行是近乎逐字段的 DB→dataclass 映射，
+    几乎不含业务逻辑。3 个导出函数 <code>load_pv_module_list()</code>、<code>load_inverter_list()</code> 和 <code>load_cable_lists()</code>
+    每个都是 "查询+映射+返回" 的模板代码。属于典型的 <strong>浅模块</strong>（接口 ≈ 实现）。
+  </div>
+  <div class="solution">
+    <h4>✅ 解决方案</h4>
+    <ul>
+      <li><strong>方案 A（推荐）：</strong> 引入 <code>DeviceSpecLoader</code> 单例，内部缓存查询结果、支持按品牌/功率筛选等查询能力</li>
+      <li><strong>方案 B（轻量）：</strong> 保留 3 个纯函数，但使用 <code>dataclass</code> 字段映射自动化（如用 <code>__dataclass_fields__</code> 反射填充）</li>
+      <li>不论方案 A/B，都增加单元测试覆盖</li>
+    </ul>
+  </div>
+  <div class="before-after">
+    <div class="code-block">
+      <span class="comment"># 当前：3 个透传函数 × 同一个模式</span><br>
+      <span class="key">def</span> load_pv_module_list():<br>
+      &nbsp;&nbsp;pv_raw = get_pv_specs(category=<span class="str">"pv_module"</span>)<br>
+      &nbsp;&nbsp;result = []<br>
+      &nbsp;&nbsp;<span class="key">for</span> item <span class="key">in</span> pv_raw:<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;result.append(PVModule(<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;code=item[<span class="str">'id'</span>],<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;brand=item[<span class="str">'brand'</span>],<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;... 10 行相同模式<br>
+      &nbsp;&nbsp;))<br>
+      &nbsp;&nbsp;return result
+    </div>
+  </div>
+  <div class="benefit">
+    <span class="benefit-item"><span class="icon">📐</span> 接口深度从 1:1 提升为 1:N</span>
+    <span class="benefit-item"><span class="icon">🧪</span> 新增 6+ 测试用例</span>
+    <span class="benefit-item"><span class="icon">⚡</span> 内置缓存减少 3 次独立查询</span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>T2.2 补齐 services 层单元测试</h3>
+  <div class="subtitle-row">
+    <span class="severity-tag medium">测试缺口</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong><code>test_device_service.py</code> 仅 44 行（覆盖率极低），
+    <code>test_project_service.py</code> 仅 112 行（对 215 行代码只覆盖 52%）。
+    <code>main.py</code>（566 行）和所有 Tab UI 文件（27 个文件 ~5,800 行）几乎零测试覆盖。
+  </div>
+  <div class="solution">
+    <h4>✅ 解决方案</h4>
+    <table class="compact-table">
+      <tr><th>模块</th><th>当前测试行数</th><th>目标行数</th><th>关键测试场景</th></tr>
+      <tr><td><code>services/device_service.py</code></td><td>44</td><td>100+</td><td>设备加载、筛选、缓存命中/过期</td></tr>
+      <tr><td><code>services/project_service.py</code></td><td>112</td><td>200+</td><td>add/delete/backup/migrate/完整性检查</td></tr>
+      <tr><td><code>services/export_service.py</code></td><td>302</td><td>350+</td><td>边界文件名、空数据导出</td></tr>
+      <tr><td><code>handlers/export_handler.py</code></td><td>0</td><td>60+</td><td>导出请求路由、项目为空时的行为</td></tr>
+      <tr><td><code>config.py</code></td><td>0</td><td>40+</td><td>路径构建、样式表加载</td></tr>
+  </table>
+  <p style="font-size:13px;color:var(--text-secondary);margin-top:8px;"><strong>策略：</strong> 先测 services（有 temp_db fixture+纯逻辑），再测 handlers（可 mock 弹窗），最后测 UI 集成</p>
+  </div>
+  <div class="benefit">
+    <span class="benefit-item"><span class="icon">📈</span> services 层覆盖率从 60% → 85%+</span>
+    <span class="benefit-item"><span class="icon">🛡️</span> 关键数据流路径有回归保护</span>
+    <span class="benefit-item"><span class="icon">🔍</span> 发现现有边界条件 Bug</span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>T2.3 storage/file_storage.py 错误类型区分</h3>
+  <div class="subtitle-row">
+    <span class="file-tag">storage/file_storage.py (117 行, 全部返回 None)</span>
+    <span class="severity-tag medium">错误处理差</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong>所有函数（<code>save_file</code>, <code>delete_file</code>, <code>list_files</code>）返回 <code>None</code> 或 <code>bool</code>，
+    调用方无法区分"文件太大"、"扩展名不合法"、"路径遍历攻击" 3 种完全不同的错误。
+  </div>
+  <div class="solution">
+    <h4>✅ 解决方案</h4>
+    <ol>
+      <li>定义 <code>FileStorageError</code>, <code>FileSizeError</code>, <code>FileTypeError</code>, <code>PathTraversalError</code> 异常子类</li>
+      <li>函数改为在错误时 raise 具体异常，调用方用 try/except 区分处理</li>
+      <li>更新 <code>file_tab.py</code> 中的错误处理逻辑</li>
+    </ol>
+  </div>
+  <div class="benefit">
+    <span class="benefit-item"><span class="icon">🎯</span> 错误类型精确区分</span>
+    <span class="benefit-item"><span class="icon">🧪</span> 可针对每种错误编写测试</span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>T2.4 export_handler.py 模板方法提炼</h3>
+  <div class="subtitle-row">
+    <span class="file-tag">handlers/export_handler.py (148 行, 5 个重复方法)</span>
+    <span class="severity-tag medium">代码重复</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong><code>_do_export_*</code> 5 个方法高度相似：检查项目 → 弹出保存对话框 → 构建文件名 → 调用服务 → 显示结果。
+    每个方法 20-30 行，但 80% 是重复模版代码。
+  </div>
+  <div class="solution">
+    <h4>✅ 解决方案</h4>
+    <ol>
+      <li>提炼 <code>_generic_export(export_func, file_suffix, dialog_title, filter_str)</code> 模板方法</li>
+      <li>每个具体导出方法缩编为 2-3 行的配置式调用</li>
+      <li>新增导出格式：验证导出配置的合法性</li>
+    </ol>
+  </div>
+  <div class="benefit">
+    <span class="benefit-item"><span class="icon">✂️</span> 减少约 60 行重复代码</span>
+    <span class="benefit-item"><span class="icon">➕</span> 新增导出格式只需 1 行配置</span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>T2.5 UI 组件公共库建设</h3>
+  <div class="subtitle-row">
+    <span class="file-tag">ui/ (4 文件 ~860 行)</span>
+    <span class="severity-tag medium">可复用性</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong>ui/ 目录已有 <code>widgets.py</code>（395 行）等基础组件，但 Tab 中仍有大量重复的 QTableWidget 配置、
+    表单布局、按钮样式代码。每个 Tab 都独立配置列宽、表头、选择模式。
+  </div>
+  <div class="solution">
+    <h4>✅ 解决方案</h4>
+    <ol>
+      <li>在 <code>ui/widgets.py</code> 新增 <code>StandardTable</code>（预设主题、行高、选择模式、交替行颜色）</li>
+      <li>新增 <code>FormSection(title, fields)</code> 简化表单布局</li>
+      <li>新增 <code>DialogBuilder</code> 简化输入对话框创建</li>
+    </ol>
+  </div>
+  <div class="benefit">
+    <span class="benefit-item"><span class="icon">📐</span> 统一 UI 风格</span>
+    <span class="benefit-item"><span class="icon">✂️</span> 每个 Tab 减少 30-50 行模板代码</span>
+  </div>
+</div>
+
+</div><!-- /阶段2 -->
+
+<!-- ==================== 阶段 3 ==================== -->
+<div class="phase" id="phase3">
+<div class="phase-header">
+  <span class="badge p2">P2</span>
+  <h2>阶段 3 · 目录瘦身与命名</h2>
+  <span class="goal">目标：规范化项目结构、消除空壳文件、清理不一致命名</span>
+</div>
+
+<div class="card">
+  <h3>T3.1 models.py 拆分为 models/ 包</h3>
+  <div class="subtitle-row">
+    <span class="file-tag">models.py (519 行)</span>
+    <span class="file-tag">models/ (目录存在但为空)</span>
+    <span class="severity-tag low">命名不一致</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong><code>models/</code> 目录已存在但为空，所有 519 行代码在根级 <code>models.py</code> 中。
+    包含 15 个 dataclass，领域边界不清晰。
+  </div>
+  <div class="solution">
+    <h4>✅ 拆分方案</h4>
+    <div class="code-block">
+      <span class="comment"># 拆分后结构</span><br>
+      models/<br>
+      ├── __init__.py&nbsp;&nbsp;<span class="comment"># 统一导出，兼容 from models import Project</span><br>
+      ├── project.py&nbsp;&nbsp;&nbsp;<span class="comment"># Project 核心模型 (从 models.py 迁移)</span><br>
+      ├── device.py&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment"># PVModule, InverterInfo, DeviceData, InverterConfig...</span><br>
+      ├── tankan.py&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment"># TankanData, SiteData</span><br>
+      ├── domain.py&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment"># CustomerInfo, CompanyInfo, BankInfo, ProjectProgress</span><br>
+      ├── payment.py&nbsp;&nbsp;&nbsp;<span class="comment"># PaymentRecord, PayInfo, InterPaymentRecord, InterPayInfo</span><br>
+      └── common.py&nbsp;&nbsp;&nbsp;&nbsp;<span class="comment"># CableConfig, LoadConfig, FileCategory</span>
+    </div>
+  </div>
+  <div class="benefit">
+    <span class="benefit-item"><span class="icon">📂</span> 5 个子模块替代 1 个 519 行大文件</span>
+    <span class="benefit-item"><span class="icon">🔍</span> 按领域边界导航</span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>T3.2 config/ 目录规范化</h3>
+  <div class="subtitle-row">
+    <span class="file-tag">config/ (2 个 JSON 文件 + 无 __init__.py)</span>
+    <span class="file-tag">config.py (163 行)</span>
+    <span class="severity-tag low">命名不一致</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong><code>config/</code> 目录存在但不是 Python 包，配置代码在根级 <code>config.py</code>。
+    2 个 JSON 文件放了什么、与 config.py 的关系不明确。
+  </div>
+  <div class="solution">
+    <h4>✅ 解决方案</h4>
+    <ol>
+      <li>将根级 <code>config.py</code> 移入 <code>config/__init__.py</code></li>
+      <li>将 JSON 数据文件移到 <code>config/data/</code> 子目录</li>
+      <li>保留 <code>from config import STYLE_SHEET, WindowConfig</code> 兼容入口</li>
+    </ol>
+  </div>
+</div>
+
+<div class="card">
+  <h3>T3.3 删除空壳文件 + 清理 dead code</h3>
+  <div class="subtitle-row">
+    <span class="severity-tag low">死代码</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong>以下文件几乎无内容：
+    <ul style="margin-top:4px;">
+      <li><code>tabs/tankan_tab/base_data.py</code>（11 行，仅导入声明）</li>
+      <li><code>storage/__init__.py</code>（1 行）</li>
+      <li><code>handlers/__init__.py</code>（1 行）</li>
+      <li><code>tools/ 目录中的旧工具代码</code></li>
+    </ul>
+  </div>
+  <div class="solution">
+    <h4>✅ 解决方案</h4>
+    <ol>
+      <li><code>base_data.py</code>：将有效内容并入 <code>tankan_tab/__init__.py</code>，删除文件</li>
+      <li><code>__init__.py</code> 空文件：保留（Python 3.3+ 已非必需，但保持一致性）</li>
+      <li>检查 <code>tools/</code> 中各脚本的引用关系，标记或移除未使用的</li>
+    </ol>
+  </div>
+</div>
+
+<div class="card">
+  <h3>T3.4 main.py 拆分：解耦主窗口职责</h3>
+  <div class="subtitle-row">
+    <span class="file-tag">main.py (566 行)</span>
+    <span class="severity-tag low">职责过重</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong>main.py 中的 <code>PVAllInOne</code> 类同时承担了：
+    <ul style="margin-top:4px;">
+      <li>应用生命周期管理（启动/关闭）</li>
+      <li>Tab 懒加载编排（10 个 Tab 的创建和重建）</li>
+      <li>EventBus 信号连接（9 个信号）</li>
+      <li>左侧面板 UI 构建</li>
+      <li>项目 CRUD 的 UI 处理</li>
+      <li>备份/恢复 UI</li>
+      <li>批量导出 UI</li>
+    </ul>
+    566 行虽不算特别大，但耦合了 UI 构建、业务编排、状态同步 3 种角色。
+  </div>
+  <div class="solution">
+    <h4>✅ 解决方案</h4>
+    <ol>
+      <li>将 <code>_create_left_panel</code> 中备份/数据库操作相关按钮的逻辑抽出到 <code>handlers/</code> 目录</li>
+      <li>将 Tab 懒加载逻辑抽到单独的 <code>TabLoader</code> 类</li>
+      <li>main.py 保持 350 行以内，职责边界清晰</li>
+    </ol>
+  </div>
+  <div class="benefit">
+    <span class="benefit-item"><span class="icon">📐</span> 主窗口类 <code>PVAllInOne</code> 职责单一化</span>
+    <span class="benefit-item"><span class="icon">🧪</span> TabLoader、BackupHandler 可独立测试</span>
+  </div>
+</div>
+
+</div><!-- /阶段3 -->
+
+<!-- ==================== 阶段 4 ==================== -->
+<div class="phase" id="phase4">
+<div class="phase-header">
+  <span class="badge" style="background:var(--success-light);color:var(--success);">收尾</span>
+  <h2>阶段 4 · 持续改进启航</h2>
+  <span class="goal">目标：建立工程规范、自动化检查、团队交接能力</span>
+</div>
+
+<div class="card">
+  <h3>T4.1 建立 CONTEXT.md + ADR 机制</h3>
+  <div class="subtitle-row">
+    <span class="file-tag">项目根目录</span>
+    <span class="severity-tag low">文档缺失</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong>项目没有 <code>CONTEXT.md</code>（领域术语表）和 <code>docs/adr/</code>（架构决策记录）。
+    新人（或 AI）接手需要通读所有代码才能理解架构决策原因。
+  </div>
+  <div class="solution">
+    <h4>✅ 首次生成</h4>
+    <ol>
+      <li>生成 CONTEXT.md，记录：光伏领域术语、分层架构图、关键设计取舍</li>
+      <li>创建 docs/adr/ 目录，为本阶段的所有架构变更记录 ADR</li>
+      <li>ADR 内容包括：上下文、决策、理由、后果、替代方案</li>
+    </ol>
+  </div>
+  <div class="benefit">
+    <span class="benefit-item"><span class="icon">📖</span> 新开发者 10 分钟理解架构</span>
+    <span class="benefit-item"><span class="icon">🤖</span> AI 代理首次上手即可理解领域术语</span>
+  </div>
+</div>
+
+<div class="card">
+  <h3>T4.2 引入 pre-commit 自动化检查</h3>
+  <div class="subtitle-row">
+    <span class="severity-tag low">工程规范</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong>没有统一的代码检查流程。提交前可能留下未通过的测试、未清理的 import。
+  </div>
+  <div class="solution">
+    <h4>✅ 设置 Git hooks</h4>
+    <ol>
+      <li>配置 pre-commit hook：运行 pytest（过滤 fast 标签）+ 检查 import 规范</li>
+      <li>配置 commit message 模板：<code>[类型] 范围: 简短描述</code></li>
+      <li>在 pyproject.toml 中补充 ruff/flake8 配置</li>
+    </ol>
+  </div>
+</div>
+
+<div class="card">
+  <h3>T4.3 技术债务追踪清单</h3>
+  <div class="subtitle-row">
+    <span class="severity-tag low">持续改进</span>
+  </div>
+  <div class="problem">
+    <strong>问题：</strong>部分低优先级优化和长期待办事项需要记录，避免遗忘。
+  </div>
+  <div class="solution">
+    <h4>✅ 创建 TODO.md</h4>
+    <ol>
+      <li>记录阶段 5 及以后的可选优化项：@cache 键冲突修复、font_utils.py 目录归属、logging_config 清理</li>
+      <li>标记每个 TODO 的预估影响和触发条件</li>
+    </ol>
+  </div>
+</div>
+
+</div><!-- /阶段4 -->
+
+<!-- ==================== 指标对比 ==================== -->
+<div class="phase" id="metrics">
+<div class="phase-header">
+  <span class="badge" style="background:#e0e7ff;color:#4f46e5;">量化</span>
+  <h2>执行前后指标对比</h2>
+  <span class="goal">底线：不破坏任何现有功能</span>
+</div>
+
+<div class="card">
+  <table class="compact-table">
+    <tr>
+      <th>指标</th>
+      <th>当前</th>
+      <th>阶段 1 后</th>
+      <th>阶段 2 后</th>
+      <th>阶段 3/4 后</th>
+    </tr>
+    <tr>
+      <td>架构违规（层间反向依赖）</td>
+      <td><strong>1</strong></td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+    </tr>
+    <tr>
+      <td>UI→DB 直连违规</td>
+      <td><strong>2</strong></td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+    </tr>
+    <tr>
+      <td>透传/冗余文件数</td>
+      <td><strong>2</strong></td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+    </tr>
+    <tr>
+      <td>Project 双份同步代码（行数）</td>
+      <td><strong>88</strong></td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+    </tr>
+    <tr>
+      <td>services 层测试覆盖</td>
+      <td>~60%</td>
+      <td>~60%</td>
+      <td style="color:var(--success);font-weight:600;">85%+</td>
+      <td style="color:var(--success);font-weight:600;">85%+</td>
+    </tr>
+    <tr>
+      <td>死代码/空壳文件数</td>
+      <td><strong>3+</strong></td>
+      <td><strong>3+</strong></td>
+      <td><strong>3+</strong></td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+    </tr>
+    <tr>
+      <td>目录命名不一致（models/ config/）</td>
+      <td><strong>2</strong></td>
+      <td><strong>2</strong></td>
+      <td><strong>2</strong></td>
+      <td style="color:var(--success);font-weight:600;">0</td>
+    </tr>
+    <tr>
+      <td>CONTEXT.md + ADR 文档</td>
+      <td>缺失</td>
+      <td>缺失</td>
+      <td>缺失</td>
+      <td style="color:var(--success);font-weight:600;">已建立</td>
+    </tr>
+    <tr>
+      <td>main.py 职责行数</td>
+      <td><strong>566</strong></td>
+      <td><strong>566</strong></td>
+      <td><strong>566</strong></td>
+      <td style="color:var(--success);font-weight:600;">~350</td>
+    </tr>
+  </table>
+</div>
+
+</div>
+
+<footer>
+  <p>☀️ 光伏智云管理系统 · 基于 Matt Pocock 模块 E 流程生成的架构优化方案 · 2026-06-27</p>
+  <p style="margin-top:4px;">建议每个阶段执行完毕后跑一遍全量 pytest，确认回归测试通过后再进入下一阶段。</p>
+</footer>
+
+</div><!-- /container -->
+</body>
+</html>

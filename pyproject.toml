@@ -1,0 +1,91 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "pv-management-system"
+version = "1.0.0"
+description = "光伏智云管理系统 - 户用/工商业光伏电站全流程管理"
+readme = "README.md"
+license = "MIT"
+authors = [
+    {name = "澄观新能源"},
+]
+requires-python = ">=3.10"
+
+dependencies = [
+    "PySide6>=6.5.0",
+    "numpy>=1.24.0",
+    "pandas>=1.5.0",
+    "opencv-python>=4.8.0",
+    "onnxruntime>=1.15.0",
+    "openpyxl>=3.1.0",
+    "python-docx>=1.0.0",
+    "docx2pdf>=0.2.0",
+    "matplotlib>=3.7.0",
+    "shapely>=2.0.0",
+    "send2trash>=1.8.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov",
+]
+design = [
+    "reportlab>=4.0",
+]
+simulation = [
+    "pvlib>=0.10.0",
+]
+monitoring = [
+    "pymodbus>=3.5.0",
+    "pecos>=0.5.0",
+]
+
+[project.urls]
+Homepage = ""
+Repository = "https://github.com/澄观新能源/pv-management-system"
+Documentation = "https://github.com/澄观新能源/pv-management-system#readme"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --tb=short --cov=. --cov-report=term-missing --cov-report=html:coverage_report"
+filterwarnings = [
+    "ignore::UserWarning",
+    "ignore::DeprecationWarning",
+    "ignore::RuntimeWarning",
+]
+# 排除 test_ 和 conftest 文件本身的覆盖统计
+# tabs/*、ui/* 因依赖 PySide6 桌面框架，不作为单元测试覆盖目标
+[tool.coverage.run]
+source = ["db", "models", "models/", "utils", "cache_manager", "event_bus", "config", "config/", "logging_config", "delete_safety", "services"]
+omit = ["tests/*", "tabs/*", "ui/*", "tools/*"]
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "def __repr__",
+    "if TYPE_CHECKING:",
+]
+
+[tool.coverage.html]
+directory = "coverage_report"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]  # pycodestyle, pyflakes, pycodestyle warnings, isort
+ignore = ["E501"]  # line-length 由 line-length 选项控制
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+
+[tool.setuptools.packages.find]
+include = ["pv*", "config*", "tabs*", "ui*", "services*"]

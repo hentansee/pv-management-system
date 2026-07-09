@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>光伏智云管理系统 - 架构分析报告</title>
+<style>
+  :root {
+    --bg: #f8f9fa;
+    --card-bg: #ffffff;
+    --text: #1a1a2e;
+    --muted: #6c757d;
+    --border: #e9ecef;
+    --red: #e74c3c;
+    --orange: #f39c12;
+    --green: #27ae60;
+    --blue: #3498db;
+    --purple: #9b59b6;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    padding: 40px 20px;
+  }
+  .container { max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 28px; margin-bottom: 4px; }
+  .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 32px; }
+  h2 {
+    font-size: 20px;
+    margin: 32px 0 16px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  h3 { font-size: 16px; margin: 20px 0 10px; }
+  p { margin-bottom: 12px; }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .metric-card {
+    background: var(--card-bg);
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    text-align: center;
+  }
+  .metric-card .num { font-size: 32px; font-weight: 700; }
+  .metric-card .label { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .metric-card.red .num { color: var(--red); }
+  .metric-card.orange .num { color: var(--orange); }
+  .metric-card.green .num { color: var(--green); }
+  .metric-card.blue .num { color: var(--blue); }
+
+  .card {
+    background: var(--card-bg);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .card-header .file { font-family: "SF Mono", "Consolas", monospace; font-size: 14px; font-weight: 600; }
+  .card-header .lines { font-size: 12px; color: var(--muted); background: var(--bg); padding: 2px 10px; border-radius: 10px; }
+  .card .desc { font-size: 14px; color: #444; }
+  .severity-tag { font-size: 11px; padding: 2px 10px; border-radius: 10px; font-weight: 600; }
+  .severity-tag.high { background: #fde8e8; color: var(--red); }
+  .severity-tag.medium { background: #fef3d6; color: var(--orange); }
+  .severity-tag.low { background: #e8f5e9; color: var(--green); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    margin: 12px 0;
+  }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: var(--bg); font-weight: 600; font-size: 13px; color: var(--muted); }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 8px; font-size: 11px; font-weight: 600; margin-right: 4px; }
+  .tag.red { background: #fde8e8; color: var(--red); }
+  .tag.orange { background: #fef3d6; color: var(--orange); }
+  .tag.green { background: #e8f5e9; color: var(--green); }
+  .tag.blue { background: #dbeafe; color: var(--blue); }
+
+  .rec-item { padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .rec-item:last-child { border-bottom: none; }
+  .rec-item .title { font-weight: 600; font-size: 15px; }
+  .rec-item .detail { font-size: 13px; color: #555; margin-top: 4px; }
+
+  .timeline { position: relative; padding-left: 24px; }
+  .timeline::before {
+    content: '';
+    position: absolute; left: 8px; top: 0; bottom: 0;
+    width: 2px; background: var(--border);
+  }
+  .tl-item { position: relative; margin-bottom: 20px; }
+  .tl-item::before {
+    content: '';
+    position: absolute; left: -20px; top: 6px;
+    width: 12px; height: 12px; border-radius: 50%;
+    border: 2px solid;
+  }
+  .tl-item.p0::before { background: var(--red); border-color: var(--red); }
+  .tl-item.p1::before { background: var(--orange); border-color: var(--orange); }
+  .tl-item.p2::before { background: var(--blue); border-color: var(--blue); }
+  .tl-item .tl-title { font-weight: 600; }
+  .tl-item .tl-desc { font-size: 13px; color: #555; margin-top: 2px; }
+  .tl-item .tl-tag { font-size: 11px; padding: 1px 8px; border-radius: 8px; margin-left: 8px; }
+  .tl-item.p0 .tl-tag { background: #fde8e8; color: var(--red); }
+  .tl-item.p1 .tl-tag { background: #fef3d6; color: var(--orange); }
+  .tl-item.p2 .tl-tag { background: #dbeafe; color: var(--blue); }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>📊 光伏智云管理系统 · 架构分析报告</h1>
+<p class="subtitle">Matt Pocock 模块 E — 架构探索 · 2026-06-26</p>
+
+<!-- 全局指标 -->
+<div class="metrics-grid">
+  <div class="metric-card blue">
+    <div class="num">58</div>
+    <div class="label">Python 文件总计</div>
+  </div>
+  <div class="metric-card blue">
+    <div class="num">~12,000</div>
+    <div class="label">代码行数（不含测试）</div>
+  </div>
+  <div class="metric-card red">
+    <div class="num">8%</div>
+    <div class="label">测试覆盖率</div>
+  </div>
+  <div class="metric-card orange">
+    <div class="num">10</div>
+    <div class="label">标签页 (Tabs)</div>
+  </div>
+  <div class="metric-card green">
+    <div class="num">3</div>
+    <div class="label">分层 (UI/Service/DB)</div>
+  </div>
+</div>
+
+<!-- 架构总览 -->
+<h2>🏗️ 架构总览</h2>
+<div class="card">
+  <p><strong>分层架构：</strong> <code>tabs/</code> (UI) → <code>services/</code> (业务) → <code>db/</code> (数据) + <code>models.py</code> (领域模型)</p>
+  <p><strong>入口：</strong> <code>launcher.py</code> → <code>main.py::PVAllInOne</code> (690行 QMainWindow)</p>
+  <p><strong>核心机制：</strong> 懒加载 Tab 系统（importlib 动态导入）+ EventBus 跨 Tab 通信</p>
+  <p><strong>数据存储：</strong> SQLite (pv_data.db, 8张表, WAL模式, 单连接)</p>
+  <p style="margin-top:8px;color:var(--muted);font-size:13px;">整体架构意图清晰，分层明确。但实际实现中存在边界模糊、测试匮乏和部分大文件问题。</p>
+</div>
+
+<!-- 胖文件 -->
+<h2>📦 胖文件清单</h2>
+<p style="font-size:13px;color:var(--muted);margin-bottom:12px;">>400行的文件 — 模块深度不足，接口面积 ≈ 实现面积</p>
+<table>
+  <tr><th>文件</th><th>行数</th><th>主要职责</th><th>风险</th></tr>
+  <tr><td>main.py</td><td>690</td><td>主窗口 + 导出方法 + 回调</td><td><span class="tag red">高</span></td></tr>
+  <tr><td>cost_tab.py</td><td>578</td><td>成本总览 UI + 计算</td><td><span class="tag red">高</span></td></tr>
+  <tr><td>models.py</td><td>519</td><td>18 个 dataclass + Project 聚合</td><td><span class="tag orange">中</span></td></tr>
+  <tr><td>project_tab.py</td><td>497</td><td>项目信息表单</td><td><span class="tag orange">中</span></td></tr>
+  <tr><td>payment/intermediary_payment.py</td><td>482</td><td>居间付款 UI + 逻辑</td><td><span class="tag orange">中</span></td></tr>
+  <tr><td>tankan_tab/gongshang_mixin.py</td><td>470</td><td>工商业踏勘 + 场地计算</td><td><span class="tag orange">中</span></td></tr>
+  <tr><td>inventory_tab/__init__.py</td><td>438</td><td>库存管理入口</td><td><span class="tag orange">中</span></td></tr>
+  <tr><td>device_tab.py</td><td>417</td><td>物料清单 UI</td><td><span class="tag orange">中</span></td></tr>
+  <tr><td>profit_tab.py</td><td>416</td><td>收益测算 UI</td><td><span class="tag orange">中</span></td></tr>
+  <tr><td>payment/engineering_payment.py</td><td>411</td><td>工程付款 UI + 逻辑</td><td><span class="tag orange">中</span></td></tr>
+  <tr><td>ui/widgets.py</td><td>395</td><td>通用 UI 组件</td><td><span class="tag green">低</span></td></tr>
+</table>
+
+<!-- 核心摩擦点 -->
+<h2>🔴 核心摩擦点</h2>
+
+<h3>F1. Tab 越过 Service 直接操作 DB</h3>
+<div class="card">
+  <p>多个 Tab 在 UI 代码中直接执行 SQL 查询和 DDL 操作，跳过了 <code>services/</code> 层的封装：</p>
+  <ul style="margin:8px 0 0 20px;font-size:14px;">
+    <li><code>inventory_tab/__init__.py</code> 第240-271行：直接 <code>CREATE TABLE</code>（本应在 <code>db/schema.py</code>）</li>
+    <li><code>inventory_tab/__init__.py</code> 第304-358行：直接执行 SELECT SQL</li>
+    <li><code>inventory_tab/__init__.py</code> 第410-421行：直接 DELETE 数据库</li>
+    <li><code>device_tab.py</code>：<code>from db import get_connection</code> 直接读项目物料</li>
+  </ul>
+  <div style="margin-top:8px">
+    <span class="severity-tag high">严重</span>
+    <span style="font-size:13px;color:var(--muted);margin-left:8px;">分层坍塌，数据操作散落在 UI 中，无法统一审计和事务控制</span>
+  </div>
+</div>
+
+<h3>F2. 测试覆盖率仅 8%</h3>
+<div class="card">
+  <p>大量核心模块零测试：</p>
+  <table>
+    <tr><th>模块</th><th>行数</th><th>测试状态</th></tr>
+    <tr><td>services/export_service.py</td><td>286</td><td><span class="tag red">🈚 零测试</span></td></tr>
+    <tr><td>services/inventory_service.py</td><td>225</td><td><span class="tag red">🈚 零测试</span></td></tr>
+    <tr><td>cost_tab.py</td><td>578</td><td><span class="tag red">🈚 零测试</span></td></tr>
+    <tr><td>tankan_tab/ 全部</td><td>800+</td><td><span class="tag red">🈚 零测试</span></td></tr>
+    <tr><td>file_tab.py</td><td>303</td><td><span class="tag red">🈚 零测试</span></td></tr>
+    <tr><td>payment/ 大部分</td><td>~1200</td><td><span class="tag red">🈚 零测试</span></td></tr>
+  </table>
+</div>
+
+<h3>F3. EventBus 承载全局状态</h3>
+<div class="card">
+  <p><code>event_bus.py</code> 第56行持有 <code>self.projects_list: list = []</code>，事件总线兼任了全局状态存储的角色。</p>
+  <div style="margin-top:4px">
+    <span class="severity-tag high">严重</span>
+    <span style="font-size:13px;color:var(--muted);margin-left:8px;">职责偏离 — 状态应属于 ProjectService 或 PVAllInOne</span>
+  </div>
+</div>
+
+<h3>F4. config.py 模块级可变状态</h3>
+<div class="card">
+  <p><code>config.py</code> 使用模块级可变变量：</p>
+  <pre style="background:var(--bg);padding:8px;border-radius:6px;font-size:13px;margin:8px 0;">
+PV_MODULE_LIST: list[PVModule] = []    # 组件列表
+PV_MODULES: dict = {}                   # 组件字典
+INVERTER_LIST: list[InverterInfo] = []  # 逆变器列表
+INVERTERS: dict = {}                    # 逆变器字典</pre>
+  <p>通过 <code>_ensure_loaded()</code> 惰性填充。多线程竞态 + 测试间污染。</p>
+  <div style="margin-top:4px">
+    <span class="severity-tag medium">中等</span>
+    <span style="font-size:13px;color:var(--muted);margin-left:8px;">建议改为服务类实例管理，或至少添加 clear_cache()</span>
+  </div>
+</div>
+
+<h3>F5. 建表职责分散</h3>
+<div class="card">
+  <p>数据库建表逻辑部分在 <code>db/schema.py</code>，部分在 <code>inventory_tab/__init__.py</code> 的 <code>_init_db()</code> 方法中手写 CREATE TABLE。</p>
+  <div style="margin-top:4px">
+    <span class="severity-tag medium">中等</span>
+    <span style="font-size:13px;color:var(--muted);margin-left:8px;">架构职责未收敛到 db 层</span>
+  </div>
+</div>
+
+<h3>F6. 重复代码 — FormBuilder 未全面使用</h3>
+<div class="card">
+  <p><code>ui/form_builder.py</code> (251行) 已提供了表单声明式构建工具，但 <code>project_tab.py</code> (497行) 和 <code>payment/engineering_payment.py</code> (411行) 仍大量手写 QGroupBox + QFormLayout。</p>
+  <div style="margin-top:4px">
+    <span class="severity-tag medium">中等</span>
+    <span style="font-size:13px;color:var(--muted);margin-left:8px;">已有抽象但未推广，新代码产出效率低</span>
+  </div>
+</div>
+
+<h3>F7. InventoryTab 违反 BaseTab 契约</h3>
+<div class="card">
+  <p><code>InventoryTab.set_project()</code> 和 <code>save_data()</code> 都是空实现（第425-433行），不遵循 BaseTab 的"项目关联即加载"语义。</p>
+  <div style="margin-top:4px">
+    <span class="severity-tag low">轻微</span>
+    <span style="font-size:13px;color:var(--muted);margin-left:8px;">BaseTab 契约未被严格遵守</span>
+  </div>
+</div>
+
+<!-- 正面亮点 -->
+<h2>✅ 正面亮点</h2>
+<div class="card">
+  <ul style="margin-left:20px;font-size:14px;">
+    <li><strong>领域模型设计成熟</strong> — 18 个 dataclass + Project 聚合根，扁平字段 ↔ 领域对象双向同步</li>
+    <li><strong>安全机制完善</strong> — <code>delete_safety.py</code>（路径遍历防护 + 黑名单 + 回收站优先）</li>
+    <li><strong>懒加载 Tab 系统</strong> — 避免启动时加载所有 UI 模块，内存友好</li>
+    <li><strong>已有架构改善措施</strong> — FormBuilder、EventBus、Mixin 拆分、BaseTab 接口协议</li>
+    <li><strong>安全审计测试</strong> — <code>test_os_system_replacement.py</code> 和 <code>test_eval_replacement.py</code> 针对安全风险编写了专项测试</li>
+    <li><strong>DB 连接管理统一</strong> — <code>db/pool.py</code> 统一管理连接、WAL 模式、延迟初始化</li>
+  </ul>
+</div>
+
+<!-- 行动建议 -->
+<h2>🎯 行动建议（按 Matt Pocock 优先级）</h2>
+
+<div class="timeline">
+
+<div class="tl-item p0">
+  <span class="tl-tag">P0</span>
+  <div class="tl-title">补齐核心 Service 测试</div>
+  <div class="tl-desc">inventory_service.py (225行)、export_service.py (286行) 零测试。这是最紧迫的 — 没有测试，重构就是盲飞。</div>
+</div>
+
+<div class="tl-item p0">
+  <span class="tl-tag">P0</span>
+  <div class="tl-title">收拢建表职责到 db/schema.py</div>
+  <div class="tl-desc">把 inventory_tab 中的 CREATE TABLE 搬回到 schema.py，统一数据库初始化入口。</div>
+</div>
+
+<div class="tl-item p1">
+  <span class="tl-tag">P1</span>
+  <div class="tl-title">消灭 UI 层直接 SQL 操作</div>
+  <div class="tl-desc">将 inventory_tab 和 device_tab 中的直接 SQL 调用收拢到 db/materials.py 或 services/inventory_service.py 中。</div>
+</div>
+
+<div class="tl-item p1">
+  <span class="tl-tag">P1</span>
+  <div class="tl-title">EventBus 职责收敛</div>
+  <div class="tl-desc">将 projects_list 从 EventBus 移至 ProjectService，EventBus 回归纯事件发布/订阅角色。</div>
+</div>
+
+<div class="tl-item p1">
+  <span class="tl-tag">P1</span>
+  <div class="tl-title">main.py 拆分</div>
+  <div class="tl-desc">690 行的主窗口可以抽取出导出处理器、事件回调处理器等独立模块。</div>
+</div>
+
+<div class="tl-item p2">
+  <span class="tl-tag">P2</span>
+  <div class="tl-title">config.py 模块状态类化</div>
+  <div class="tl-desc">将模块级可变列表改为 ConfigService 实例，支持 clear/test lifecycle。</div>
+</div>
+
+<div class="tl-item p2">
+  <span class="tl-tag">P2</span>
+  <div class="tl-title">全面采用 FormBuilder</div>
+  <div class="tl-desc">在 project_tab、payment 模块中系统替换手写表单代码。</div>
+</div>
+
+<div class="tl-item p2">
+  <span class="tl-tag">P2</span>
+  <div class="tl-title">base_tab 契约强化</div>
+  <div class="tl-desc">让 InventoryTab 正确实现 set_project/save_data，或修改 BaseTab 接口使其对"非项目关联" Tab 友好。</div>
+</div>
+
+</div>
+
+<!-- 文件结构概览 -->
+<h2>📁 关键文件 — 行数一览</h2>
+<table>
+  <tr><th>分层</th><th>文件</th><th>行数</th></tr>
+  <tr><td>入口</td><td>launcher.py, main.py</td><td>39 + 690</td></tr>
+  <tr><td>领域</td><td>models.py</td><td>519</td></tr>
+  <tr><td rowspan="4">UI (tabs/)</td><td>26 文件</td><td>~7000 行</td></tr>
+  <tr><td>最大: cost_tab.py</td><td>578</td></tr>
+  <tr><td>最小: dashboard_tab.py</td><td>79</td></tr>
+  <tr><td>均值</td><td>~270</td></tr>
+  <tr><td rowspan="2">业务 (services/)</td><td>7 文件</td><td>~1100 行</td></tr>
+  <tr><td>均值</td><td>~157</td></tr>
+  <tr><td rowspan="2">数据 (db/)</td><td>9 文件</td><td>~1350 行</td></tr>
+  <tr><td>均值</td><td>~150</td></tr>
+  <tr><td>组件 (ui/)</td><td>6 文件</td><td>~1160 行</td></tr>
+  <tr><td>存储 (storage/)</td><td>2 文件</td><td>~120 行</td></tr>
+  <tr><td>测试 (tests/)</td><td>21 文件</td><td>~5300 行</td></tr>
+</table>
+
+<p style="text-align:center;color:var(--muted);font-size:13px;margin-top:32px;">— 报告结束 —</p>
+
+</div>
+</body>
+</html>

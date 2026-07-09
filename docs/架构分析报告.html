@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>光伏智云管理系统 — 架构分析报告</title>
+<style>
+:root {
+  --green: #16a34a;
+  --red: #dc2626;
+  --orange: #d97706;
+  --blue: #2563eb;
+  --gray: #6b7280;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  background: #f8fafc;
+  color: #1e293b;
+  line-height: 1.6;
+  padding: 24px;
+}
+.container { max-width: 1100px; margin: 0 auto; }
+
+/* Header */
+.header {
+  background: linear-gradient(135deg, #1e3a5f 0%, #2d5a87 100%);
+  color: white;
+  border-radius: 16px;
+  padding: 32px 40px;
+  margin-bottom: 32px;
+}
+.header h1 { font-size: 28px; margin-bottom: 8px; }
+.header .meta { opacity: 0.85; font-size: 14px; }
+.header .badge-row { margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; }
+
+.badge {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.badge-green { background: #dcfce7; color: #166534; }
+.badge-red { background: #fee2e2; color: #991b1b; }
+.badge-orange { background: #fef3c7; color: #92400e; }
+.badge-blue { background: #dbeafe; color: #1e40af; }
+
+/* Stats */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 32px;
+}
+.stat-card {
+  background: white;
+  border-radius: 12px;
+  padding: 20px 24px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+.stat-card .num { font-size: 32px; font-weight: 700; }
+.stat-card .lbl { font-size: 13px; color: var(--gray); margin-top: 4px; }
+
+/* Section */
+.section {
+  background: white;
+  border-radius: 12px;
+  padding: 28px 32px;
+  margin-bottom: 24px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+.section h2 { font-size: 20px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 2px solid #e2e8f0; display: flex; align-items: center; gap: 8px; }
+.section h3 { font-size: 16px; margin: 20px 0 12px; color: #334155; }
+
+/* Issue cards */
+.issue {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 20px;
+  margin-bottom: 16px;
+  border-left: 4px solid;
+}
+.issue.critical { border-left-color: var(--red); }
+.issue.high { border-left-color: var(--orange); }
+.issue.medium { border-left-color: #eab308; }
+.issue.low { border-left-color: var(--blue); }
+
+.issue .title { font-weight: 600; font-size: 15px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.issue .sev {
+  font-size: 11px; font-weight: 600;
+  padding: 2px 8px; border-radius: 9999px;
+}
+.issue.critical .sev { background: #fee2e2; color: #991b1b; }
+.issue.high .sev { background: #fef3c7; color: #92400e; }
+.issue.medium .sev { background: #fef9c3; color: #854d0e; }
+.issue.low .sev { background: #dbeafe; color: #1e40af; }
+
+.issue .files { font-size: 12px; color: var(--gray); margin-bottom: 8px; font-family: monospace; }
+.issue .desc { font-size: 14px; margin-bottom: 8px; }
+.issue .solution { font-size: 14px; background: #f0fdf4; padding: 10px 14px; border-radius: 8px; border: 1px solid #bbf7d0; }
+.issue .solution strong { color: var(--green); }
+
+/* Architecture diagram */
+.arch {
+  display: flex; flex-direction: column; gap: 8px; margin: 20px 0;
+  padding: 20px; background: #f1f5f9; border-radius: 12px;
+}
+.arch-layer {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 16px; background: white; border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+.arch-layer .lbl { font-weight: 600; min-width: 100px; font-size: 14px; color: var(--blue); }
+.arch-layer .files { font-size: 13px; color: #475569; }
+.arch-arrow { text-align: center; font-size: 18px; color: var(--gray); }
+
+/* Table */
+table.overview {
+  width: 100%; border-collapse: collapse; font-size: 14px;
+}
+table.overview th, table.overview td {
+  padding: 10px 14px; text-align: left; border-bottom: 1px solid #e2e8f0;
+}
+table.overview th { background: #f8fafc; font-weight: 600; color: #475569; }
+
+/* Strength */
+.strength {
+  padding: 12px 16px; margin-bottom: 10px;
+  background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px;
+}
+.strength strong { color: var(--green); }
+
+/* Priority bar */
+.priority-bar { display: flex; height: 24px; border-radius: 9999px; overflow: hidden; margin: 16px 0; }
+.priority-bar .seg { display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: white; }
+.priority-bar .seg.critical { background: var(--red); }
+.priority-bar .seg.high { background: var(--orange); }
+.priority-bar .seg.medium { background: #eab308; }
+.priority-bar .seg.low { background: var(--blue); }
+
+/* Module depth */
+.depth-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.depth-table th, .depth-table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+.depth-table th { background: #f8fafc; font-weight: 600; color: #475569; }
+.depth-good { color: var(--green); }
+.depth-mid { color: var(--orange); }
+.depth-bad { color: var(--red); }
+
+.arch-good { color: var(--green); font-weight: 600; }
+.arch-bad { color: var(--red); font-weight: 600; }
+
+/* Tag */
+.tag {
+  display: inline-block; padding: 2px 8px; border-radius: 4px;
+  font-size: 12px; font-weight: 500;
+}
+.tag-test { background: #dbeafe; color: #1e40af; }
+.tag-no-test { background: #fee2e2; color: #991b1b; }
+.tag-pure { background: #dcfce7; color: #166534; }
+
+.long-line { max-width: 600px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- Header -->
+<div class="header">
+  <h1>🏗️ 光伏智云管理系统 — 架构分析报告</h1>
+  <div class="meta">生成日期：2026-06-24 | 分析工具：Matt Pocock 工程技能系统 · 模块 E（架构优化）</div>
+  <div class="badge-row">
+    <span class="badge badge-green">67 Python 文件</span>
+    <span class="badge badge-green">~18,120 行代码</span>
+    <span class="badge badge-green">20 个测试文件</span>
+    <span class="badge badge-green">PySide6 + SQLite</span>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid">
+  <div class="stat-card"><div class="num" style="color:var(--green)">7</div><div class="lbl">✓ 架构优点</div></div>
+  <div class="stat-card"><div class="num" style="color:var(--red)">6</div><div class="lbl">✗ 待解决问题</div></div>
+  <div class="stat-card"><div class="num" style="color:var(--orange)">4</div><div class="lbl">⚡ 可优化项</div></div>
+  <div class="stat-card"><div class="num" style="color:var(--blue)">6</div><div class="lbl">📦 架构层</div></div>
+</div>
+
+<!-- Architecture Overview -->
+<div class="section">
+  <h2>📐 系统架构总览</h2>
+  <div class="arch">
+    <div class="arch-layer"><span class="lbl">1️⃣ 入口</span><span class="files">launcher.py → main.py（PVAllInOne 主窗口）</span></div>
+    <div class="arch-arrow">↓</div>
+    <div class="arch-layer"><span class="lbl">2️⃣ UI 层</span><span class="files">tabs/ (17 文件, ~6,365 行) · ui/ (6 文件, ~1,161 行)</span></div>
+    <div class="arch-arrow">↓ EventBus 解耦</div>
+    <div class="arch-layer"><span class="lbl">3️⃣ 服务层</span><span class="files">services/ (6 文件, ~730 行) · cache_manager.py · event_bus.py</span></div>
+    <div class="arch-arrow">↓</div>
+    <div class="arch-layer"><span class="lbl">4️⃣ 数据访问层</span><span class="files">db/ (7 文件, ~1,344 行) · ConnectionPool · schema 迁移</span></div>
+    <div class="arch-arrow">↓</div>
+    <div class="arch-layer"><span class="lbl">5️⃣ 持久化</span><span class="files">pv_data.db (SQLite) · storage/ 文件安全层</span></div>
+  </div>
+</div>
+
+<!-- Strengths -->
+<div class="section">
+  <h2>✅ 架构优点</h2>
+
+  <div class="strength">
+    <strong>1. 分层架构清晰</strong> — UI (tabs/) → 服务 (services/) → 数据访问 (db/) → 模型 (models.py)，各层职责分明。
+  </div>
+  <div class="strength">
+    <strong>2. EventBus 事件总线</strong> — 基于 QObject + pyqtSignal 的单例事件总线，替代 self.parent() 回调反模式。测试中有专门的 <code>test_no_parent_dot_xxx_in_tabs</code> 检测。信号分类清晰：状态栏、数据持久化、跨 Tab 协调、导出、缓存等。
+  </div>
+  <div class="strength">
+    <strong>3. Tab 懒加载 + 统一接口协议</strong> — <code>ITab</code> (5 抽象方法: init_ui/load_data/save_data/clear/set_project) + <code>BaseTab</code> 基类 + <code>importlib.import_module</code> 按需加载 + <code>_is_loading_tab</code> 防重入守卫。
+  </div>
+  <div class="strength">
+    <strong>4. 纯函数模块零 Qt 依赖</strong> — <code>tankan_tab/calculations.py</code> (仅依赖 math)、<code>inventory_tab/data_io.py</code> (仅 openpyxl/sqlite3)、<code>services/profit_service.py</code> 都是独立可测试的纯函数模块。
+  </div>
+  <div class="strength">
+    <strong>5. 异常层次体系</strong> — 10 种业务异常类（PVSystemError → ProjectError/TankanError/InventoryError/DatabaseError 等），含 <code>code</code> 字段和 <code>cause</code> 链。
+  </div>
+  <div class="strength">
+    <strong>6. 安全删除机制</strong> — <code>delete_safety.py</code> 含系统路径黑名单、项目目录校验、回收站优先、CLI/GUI 双模式确认。
+  </div>
+  <div class="strength">
+    <strong>7. 测试覆盖率高</strong> — 20 个测试文件 (5,284 行)，覆盖 event_bus、cache_manager、models、db.pool、profit_service、delete_safety 等核心模块。
+  </div>
+</div>
+
+<!-- Priority -->
+<div class="section">
+  <h2>🎯 问题优先级分布</h2>
+  <div class="priority-bar">
+    <div class="seg critical" style="width:17%">P0 严重</div>
+    <div class="seg high" style="width:33%">P1 高</div>
+    <div class="seg medium" style="width:33%">P2 中</div>
+    <div class="seg low" style="width:17%">P3 低</div>
+  </div>
+</div>
+
+<!-- Critical Issues -->
+<div class="section">
+  <h2>🔴 P0 — 必须解决</h2>
+
+  <div class="issue critical">
+    <div class="title"><span class="sev">P0</span> 工程付款与居间付款 ~70% 代码重复</div>
+    <div class="files">tabs/payment/engineering_payment.py (545 行) · tabs/payment/intermediary_payment.py (516 行)</div>
+    <div class="desc">
+      <strong>问题：</strong>两个 Mixin 类的 UI 构建、表格刷新、汇总更新、批次 CRUD、Excel 导出的代码结构完全一致。差异仅为：属性前缀 (pay_ vs inter_)、数据键名 (payments vs inter_payments)、颜色取值。
+      具体对比（engineering_payment.py 第 38-545 行 vs intermediary_payment.py 第 37-516 行）：
+    </div>
+    <table class="overview" style="margin-bottom:10px">
+      <tr><th>代码段</th><th>engineering_payment.py</th><th>intermediary_payment.py</th><th>重复率</th></tr>
+      <tr><td>UI 构建</td><td>_build_engineering_payment_tab (L37-171)</td><td>_build_intermediary_payment_tab (L37-179)</td><td>~85%</td></tr>
+      <tr><td>表格刷新</td><td>_refresh_payment_table (L182-220)</td><td>_refresh_inter_payment_table (L190-228)</td><td>~90%</td></tr>
+      <tr><td>汇总刷新</td><td>_refresh_payment_summary (L222-234)</td><td>_refresh_inter_payment_summary (L230-242)</td><td>~90%</td></tr>
+      <tr><td>CRUD 操作</td><td>add/edit/delete_payment_record (L271-314)</td><td>add/edit/delete_inter_payment_record (L285-326)</td><td>~85%</td></tr>
+      <tr><td>Excel 导出</td><td>export_payment_excel (L317-528)</td><td>export_inter_payment_excel (L329-499)</td><td>~70%</td></tr>
+    </table>
+    <div class="solution">
+      <strong>解决方案：</strong>提取 <code>PaymentBatchMixin</code> 泛型基类，通过参数化（属性前缀、数据键名、颜色方案、对话框类）消除重复。预期减少约 500 行重复代码。
+    </div>
+  </div>
+</div>
+
+<!-- High Issues -->
+<div class="section">
+  <h2>🟠 P1 — 高优先级</h2>
+
+  <div class="issue high">
+    <div class="title"><span class="sev">P1</span> inventory_tab/__init__.py 过度膨胀 (814 行)</div>
+    <div class="files">tabs/inventory_tab/__init__.py (814 行) — 项目中最大的文件</div>
+    <div class="desc">
+      <strong>问题：</strong>一个文件内含 4 个独立功能：库存查询（L127-153）、入库/出库对话框（L312-471）、历史记录（L155-186, L608-651）、项目用料统计（L188-210, L653-681）。违反单一职责原则。
+    </div>
+    <div class="solution">
+      <strong>解决方案：</strong>拆分为 <code>stock_query.py</code>（库存查询+搜索）、<code>stock_io.py</code>（入库/出库对话框）、<code>history_tab.py</code>（历史记录）、<code>project_usage.py</code>（项目用料）。每个文件控制在 200-300 行。
+    </div>
+  </div>
+
+  <div class="issue high">
+    <div class="title"><span class="sev">P1</span> _import_excel 与 _import_db 高度重复 (~80%)</div>
+    <div class="files">tabs/inventory_tab/__init__.py · tabs/inventory_tab/data_io.py</div>
+    <div class="desc">
+      <strong>问题：</strong><code>_import_excel</code> (L683-713) 和 <code>_import_db</code> (L715-743) 两个方法在 Tab 中共享完全相同的 INSERT OR REPLACE 逻辑，只是在数据源和 UI 提示上不同。
+      同样，<code>data_io.py</code> 中的 <code>export_stock_to_excel</code> 和 <code>export_history_to_excel</code> 也共享相同的 openpyxl 样式定义。
+    </div>
+    <div class="solution">
+      <strong>解决方案：</strong>提取 <code>_bulk_import_materials(data, conn)</code> 通用方法，两个导入方法仅负责获取数据源，导入逻辑复用。
+    </div>
+  </div>
+
+  <div class="issue high">
+    <div class="title"><span class="sev">P1</span> CostTab._export_to_excel() 方法过长 (300+ 行)</div>
+    <div class="files">tabs/cost_tab.py (L303-638)</div>
+    <div class="desc">
+      <strong>问题：</strong>该 Tab 的 Excel 导出方法生成 4 个 Sheet（材料清单 L348-416、成本核算对照 L458-523、费用汇总看板 L526-586、出库单对照 L589-630），每个 Sheet 的样式定义内联重复。方法和 Tab 整体 (639 行) 都过大。
+    </div>
+    <div class="solution">
+      <strong>解决方案：</strong>将每个 Sheet 提取为独立方法（<code>_write_sheet_material_list</code>、<code>_write_sheet_cost_comparison</code> 等），通用样式定义提取为类常量或独立 <code>excel_styles.py</code> 模块。
+    </div>
+  </div>
+</div>
+
+<!-- Medium Issues -->
+<div class="section">
+  <h2>🟡 P2 — 中等优先级</h2>
+
+  <div class="issue medium">
+    <div class="title"><span class="sev">P2</span> Excel 样式定义在 5+ 文件中重复</div>
+    <div class="files">tabs/cost_tab.py · tabs/payment/engineering_payment.py · tabs/payment/intermediary_payment.py · tabs/payment/misc_payment.py · tabs/inventory_tab/data_io.py</div>
+    <div class="desc">
+      <strong>问题：</strong>5 处独立定义几乎相同的 openpyxl 样式：thin border、header_fill、title_fill、bold_font、normal_font、center/left alignment。这导致如果要统一修改样式（如替换字体），需修改 5 个文件。
+    </div>
+    <div class="solution">
+      <strong>解决方案：</strong>创建 <code>utils/excel_style.py</code> 公共模块，导出 <code>EXCEL_BORDER</code>、<code>HEADER_FILL</code>、<code>TITLE_FONT</code> 等常量/工厂函数，所有 Tab 统一引用。
+    </div>
+  </div>
+
+  <div class="issue medium">
+    <div class="title"><span class="sev">P2</span> project_tab.py 表单样板代码 (40+ 字段手动赋值)</div>
+    <div class="files">tabs/project_tab.py (472 行)</div>
+    <div class="desc">
+      <strong>问题：</strong>load_data、clear、save_project_info 三个方法中存在 30+ 个字段的逐一手动赋值模式。如 load_data 中对 area/address/user/phone/idcard/... 逐一 <code>self.xxx.setText(...)</code> 约 40 行。
+    </div>
+    <div class="solution">
+      <strong>解决方案：</strong>使用 field 元数据字典驱动批量操作：<code>FIELDS = [("area", "area", str), ("address", "address", str), ...]</code>，配合 <code>_load_fields()</code>/<code>_clear_fields()</code>/<code>_save_fields()</code> 泛型方法。
+    </div>
+  </div>
+
+  <div class="issue medium">
+    <div class="title"><span class="sev">P2</span> tankan_tab/__init__.py 文件过大 (637 行)</div>
+    <div class="files">tabs/tankan_tab/__init__.py (637 行)</div>
+    <div class="desc">
+      <strong>问题：</strong>同时处理户用和工商业两种模式，含多场地管理、形状计算、排布优化、发电量估算。户用和工商业的业务逻辑差异足够大，应拆分。
+    </div>
+    <div class="solution">
+      <strong>解决方案：</strong>提取 <code>huyong.py</code>（户用模式）和 <code>gongshang.py</code>（工商业模式），共享 <code>calculations.py</code> 纯函数。
+    </div>
+  </div>
+</div>
+
+<!-- Low Issues -->
+<div class="section">
+  <h2>🟢 P3 — 低优先级</h2>
+
+  <div class="issue low">
+    <div class="title"><span class="sev">P3</span> config.py 与 config/ 目录命名冲突</div>
+    <div class="files">config.py (根级) · config/ (目录)</div>
+    <div class="desc">
+      <strong>问题：</strong>根目录同时存在 <code>config.py</code> 文件（配置常量）和 <code>config/</code> 目录（设备参数 JSON），导入时容易混淆。<code>from config import ...</code> 可能导入目录包，也可能导入模块，取决于 sys.path 顺序。
+    </div>
+    <div class="solution">
+      <strong>解决方案：</strong>将 <code>config.py</code> 重命名为 <code>settings.py</code> 或 <code>app_config.py</code>，避免与 <code>config/</code> 目录名冲突。
+    </div>
+  </div>
+
+  <div class="issue low">
+    <div class="title"><span class="sev">P3</span> models/ 目录为空 — 已废弃</div>
+    <div class="files">models/ (空目录) · models.py (254 行，根级模块)</div>
+    <div class="desc">
+      <strong>问题：</strong>根级 <code>models.py</code> 是实际模型文件，但 <code>models/</code> 目录空占位置，可能误导开发者。
+    </div>
+    <div class="solution">
+      <strong>解决方案：</strong>删除空的 <code>models/</code> 目录，或将 <code>models.py</code> 迁移为 <code>models/__init__.py</code> 包结构。
+    </div>
+  </div>
+
+  <div class="issue low">
+    <div class="title"><span class="sev">P3</span> profit_tab.py QDoubleSpinBox 样式重复</div>
+    <div class="files">tabs/profit_tab.py (多处内联样式表)</div>
+    <div class="desc">
+      <strong>问题：</strong>多个 QDoubleSpinBox 控件使用几乎相同的样式表（第 135-147、168-180、188-200 行等），可提取为常量/工厂函数。
+    </div>
+    <div class="solution">
+      <strong>解决方案：</strong>提取 <code>SPINBOX_STYLE</code> 常量字符串，或使用 <code>FormBuilder</code> 统一构建。
+    </div>
+  </div>
+
+  <div class="issue low">
+    <div class="title"><span class="sev">P3</span> report_tab.py 为浅模块（接口 ≈ 实现）</div>
+    <div class="files">tabs/report_tab.py (151 行)</div>
+    <div class="desc">
+      <strong>问题：</strong>该 Tab 仅包含 5 个导出按钮的 UI 构建，所有导出逻辑通过 EventBus 派发，自身几乎无实现。这是设计意图（纯事件派发器），但模块深度很浅。
+    </div>
+    <div class="solution">
+      <strong>解决方案：</strong>（不是问题）当前设计是合理的，只需注意如果未来增加导出按钮数量，考虑使用 Data-driven UI 模式。
+    </div>
+  </div>
+</div>
+
+<!-- Module Depth Assessment -->
+<div class="section">
+  <h2>📊 模块深度评估</h2>
+  <p style="font-size:14px;color:var(--gray);margin-bottom:16px;">深模块 = 小接口 + 大实现（理想），浅模块 = 大接口 + 小实现（避免）</p>
+  <table class="depth-table">
+    <tr><th>文件</th><th>接口大小</th><th>行数</th><th>深度</th><th>评估</th></tr>
+    <tr><td>tankan_tab/calculations.py</td><td>3 函数</td><td>75</td><td class="depth-good">极深</td><td>⭐ 理想范例</td></tr>
+    <tr><td>base_tab.py</td><td>6 方法</td><td>217</td><td class="depth-good">深</td><td>接口清晰</td></tr>
+    <tr><td>dashboard_tab.py</td><td>5+1 方法</td><td>80</td><td class="depth-good">深</td><td>职责单一</td></tr>
+    <tr><td>file_tab.py</td><td>7+1 方法</td><td>304</td><td class="depth-good">深</td><td>异步加载 + 缓存</td></tr>
+    <tr><td>profit_tab.py</td><td>6+1 方法</td><td>417</td><td class="depth-good">深</td><td>委托 ProfitService</td></tr>
+    <tr><td>device_tab.py</td><td>5 方法</td><td>418</td><td class="depth-good">深</td><td>完整 CRUD + 库存联动</td></tr>
+    <tr><td>data_io.py</td><td>4 函数</td><td>151</td><td class="depth-good">深</td><td>纯函数模块</td></tr>
+    <tr><td>project_tab.py</td><td>6+1 方法</td><td>472</td><td class="depth-mid">中</td><td>表单样板代码多</td></tr>
+    <tr><td>misc_payment.py</td><td>~6 方法</td><td>295</td><td class="depth-mid">中</td><td>合理范围</td></tr>
+    <tr><td>engineering_payment.py</td><td>~8 方法</td><td>545</td><td class="depth-mid">中</td><td>与居间付款重复</td></tr>
+    <tr><td>cost_tab.py</td><td>5+1 方法</td><td>639</td><td class="depth-bad">超深</td><td>_export_to_excel 300+ 行</td></tr>
+    <tr><td>tankan_tab/__init__.py</td><td>6 方法</td><td>637</td><td class="depth-bad">超深</td><td>需拆分</td></tr>
+    <tr><td>inventory_tab/__init__.py</td><td>5 方法</td><td><strong>814</strong></td><td class="depth-bad">⚠️ 超深</td><td><strong>需紧急拆分</strong></td></tr>
+    <tr><td>report_tab.py</td><td>10 方法</td><td>151</td><td class="depth-good">浅（合理）</td><td>纯事件派发器</td></tr>
+    <tr><td>payment_tab.py</td><td>5+1 方法</td><td>91</td><td class="depth-good">浅（合理）</td><td>聚合层</td></tr>
+  </table>
+</div>
+
+<!-- Test Coverage -->
+<div class="section">
+  <h2>🧪 测试覆盖分析</h2>
+  <table class="depth-table">
+    <tr><th>模块</th><th>测试文件</th><th>行数</th><th>覆盖率</th></tr>
+    <tr><td>event_bus</td><td>test_event_bus.py</td><td>287</td><td class="arch-good">✅ 高（单例/信号/多订阅者/断开）</td></tr>
+    <tr><td>cache_manager</td><td>test_cache_manager.py</td><td>347</td><td class="arch-good">✅ 高（LRU/TTL/@cache 装饰器）</td></tr>
+    <tr><td>models</td><td>test_models.py</td><td>351</td><td class="arch-good">✅ 高（序列化/反序列化/兼容）</td></tr>
+    <tr><td>db.pool</td><td>test_db_pool.py</td><td>483</td><td class="arch-good">✅ 高（获取/重试/异常/上下文）</td></tr>
+    <tr><td>profit_service</td><td>test_profit_service.py</td><td>325</td><td class="arch-good">✅ 高（双模式/边界/HTML）</td></tr>
+    <tr><td>delete_safety</td><td>test_delete_safety.py</td><td>363</td><td class="arch-good">✅ 高（路径校验/黑名单）</td></tr>
+    <tr><td>utils</td><td>test_utils.py</td><td>389</td><td class="arch-good">✅ 高</td></tr>
+    <tr><td>project_service</td><td>test_project_service.py</td><td>112</td><td class="arch-mid">🟡 中</td></tr>
+    <tr><td colspan="2"><strong>tabs/ 层</strong></td><td><strong>~6,365</strong></td><td class="arch-bad">❌ 未覆盖（依赖 Qt 桌面框架）</td></tr>
+    <tr><td colspan="2"><strong>ui/ 层</strong></td><td><strong>~1,161</strong></td><td class="arch-bad">❌ 未覆盖（依赖 Qt 桌面框架）</td></tr>
+  </table>
+  <p style="font-size:13px;color:var(--gray);margin-top:12px;">注：tabs/ 和 ui/ 因依赖 PySide6 桌面框架，通过 <code>@pytest.mark.slow</code> 标记部分跳过 CI 执行。覆盖 5,284 行测试代码，核心业务层覆盖良好。</p>
+</div>
+
+<!-- Dependent tree -->
+<div class="section">
+  <h2>🔗 依赖关系分析</h2>
+  <div class="strength">
+    <strong>健康依赖：</strong>大部分 Tab 通过 EventBus 通信而非直接耦合。<br>
+    <code>cost_tab</code> 和 <code>device_tab</code> 共享 <code>InventoryService</code> 作为唯一的数据层抽象。<br>
+    <code>calculations.py</code> 和 <code>data_io.py</code> 是纯函数模块，零 Qt 依赖。
+  </div>
+  <div class="strength" style="background:#fef2f2;border-color:#fecaca;">
+    <strong>需注意：</strong><code>cost_tab.py</code> 直接导入 <code>from db import get_connection</code>（越过了 services 层），是唯一一个既依赖 services 又直接依赖 db 的 Tab。<br>
+    <code>inventory_tab/__init__.py</code> 中也有多处直接 <code>conn.execute(...)</code> 的裸 SQL 调用，未完全通过服务层封装。
+  </div>
+</div>
+
+<!-- Summary -->
+<div class="section">
+  <h2>📋 总结与行动建议</h2>
+  <p style="margin-bottom:16px;font-size:15px;">本项目架构质量整体较好。分层清晰、测试覆盖高、事件总线解耦设计合理。主要问题集中在代码重复和大文件拆分上。</p>
+  <table class="overview">
+    <tr><th>优先级</th><th>行动</th><th>预期效果</th><th>工作量评估</th></tr>
+    <tr>
+      <td><span class="badge badge-red">P0</span></td>
+      <td>提取 PaymentBatchMixin 消除工程/居间付款重复</td>
+      <td>减少 ~500 行重复代码，一处修改两处生效</td>
+      <td>1-2 天</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-orange">P1</span></td>
+      <td>拆分 inventory_tab/__init__.py 为 4 文件</td>
+      <td>每个文件 200-300 行，职责清晰</td>
+      <td>0.5 天</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-orange">P1</span></td>
+      <td>拆分 _import_excel / _import_db 公共导入逻辑</td>
+      <td>消除 ~60 行重复代码</td>
+      <td>0.5 天</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-orange">P1</span></td>
+      <td>拆分 cost_tab._export_to_excel 为 4 个子方法</td>
+      <td>每个方法 < 100 行，可单独维护</td>
+      <td>0.5 天</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-yellow">P2</span></td>
+      <td>提取公共 Excel 样式模块</td>
+      <td>一处修改统一 5 个文件的样式</td>
+      <td>0.5 天</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-yellow">P2</span></td>
+      <td>project_tab.py 表单字段批量操作</td>
+      <td>缩减 60+ 行样板代码</td>
+      <td>0.5 天</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-yellow">P2</span></td>
+      <td>拆分 tankan_tab/__init__.py</td>
+      <td>户用/工商业逻辑分离</td>
+      <td>1 天</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-blue">P3</span></td>
+      <td>config.py 重命名、删除空 models/ 目录</td>
+      <td>消除命名混淆</td>
+      <td>0.25 天</td>
+    </tr>
+  </table>
+</div>
+
+</div>
+</body>
+</html>

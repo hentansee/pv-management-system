@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>光伏智云管理系统 — 架构分析报告</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --accent: #2563eb;
+    --danger: #dc2626;
+    --warning: #f59e0b;
+    --success: #16a34a;
+    --info: #0891b2;
+    --text: #1e293b;
+    --text-secondary: #64748b;
+    --border: #e2e8f0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", "PingFang SC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+    color: white; padding: 40px 48px; position: relative; overflow: hidden;
+  }
+  .header::after {
+    content: "☀️"; position: absolute; right: 60px; top: 20px;
+    font-size: 80px; opacity: 0.15;
+  }
+  .header h1 { font-size: 28px; margin-bottom: 8px; }
+  .header .subtitle { font-size: 15px; opacity: 0.8; }
+  .header .meta { margin-top: 16px; font-size: 13px; opacity: 0.7; }
+  
+  /* Score banner */
+  .score-banner {
+    display: flex; gap: 24px; padding: 24px 48px;
+    background: var(--card); border-bottom: 1px solid var(--border);
+  }
+  .score-item { text-align: center; }
+  .score-item .value { font-size: 36px; font-weight: 700; }
+  .score-item .label { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  
+  /* Container */
+  .container { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+  
+  /* Summary */
+  .summary-box {
+    background: var(--card); border-radius: 12px; padding: 28px 32px;
+    margin-bottom: 32px; border: 1px solid var(--border);
+  }
+  .summary-box h2 { font-size: 18px; margin-bottom: 16px; color: var(--accent); }
+  .summary-box p { font-size: 14px; color: var(--text-secondary); line-height: 1.8; }
+  
+  /* Score cards */
+  .score-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px; margin-bottom: 32px;
+  }
+  .score-card {
+    background: var(--card); border-radius: 10px; padding: 20px;
+    text-align: center; border: 1px solid var(--border);
+  }
+  .score-card .emoji { font-size: 28px; }
+  .score-card .name { font-size: 13px; color: var(--text-secondary); margin: 6px 0 2px; }
+  .score-card .rating { font-size: 22px; font-weight: 700; }
+  
+  /* Section */
+  .section { margin-bottom: 40px; }
+  .section-header {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 16px;
+  }
+  .section-header h2 {
+    font-size: 20px; font-weight: 600;
+  }
+  .section-header .badge {
+    font-size: 12px; padding: 2px 10px; border-radius: 10px;
+    font-weight: 500;
+  }
+  .badge-red { background: #fef2f2; color: #dc2626; }
+  .badge-yellow { background: #fffbeb; color: #d97706; }
+  .badge-green { background: #f0fdf4; color: #16a34a; }
+  .badge-blue { background: #eff6ff; color: #2563eb; }
+  
+  /* Cards */
+  .card {
+    background: var(--card); border-radius: 10px; padding: 24px;
+    margin-bottom: 16px; border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    transition: box-shadow 0.2s;
+  }
+  .card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+  .card.critical { border-left-color: var(--danger); }
+  .card.warning { border-left-color: var(--warning); }
+  .card.info { border-left-color: var(--info); }
+  .card.success { border-left-color: var(--success); }
+  
+  .card .title {
+    font-size: 16px; font-weight: 600; margin-bottom: 6px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .card .title .level {
+    font-size: 11px; padding: 1px 8px; border-radius: 6px;
+    margin-left: auto; font-weight: 500;
+  }
+  .card .file-path {
+    font-size: 12px; color: var(--text-secondary); margin-bottom: 10px;
+    font-family: "SF Mono", "Cascadia Code", monospace;
+    background: #f1f5f9; padding: 3px 8px; border-radius: 4px; display: inline-block;
+  }
+  .card .desc { font-size: 14px; color: var(--text-secondary); margin-bottom: 12px; }
+  .card .solution {
+    background: #f8fafc; border-radius: 8px; padding: 12px 16px;
+    font-size: 13px; border: 1px solid #e2e8f0;
+  }
+  .card .solution strong { color: var(--accent); }
+  
+  /* Layer diagram */
+  .layers { margin: 24px 0; }
+  .layer-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px; margin-bottom: 2px;
+    border-radius: 8px; font-size: 14px;
+  }
+  .layer-row .depth {
+    width: 60px; height: 100%; min-height: 28px;
+    border-radius: 4px; flex-shrink: 0;
+  }
+  .layer-row .depth.good { background: #16a34a; }
+  .layer-row .depth.ok { background: #f59e0b; }
+  .layer-row .depth.needs { background: #dc2626; }
+  .layer-row .name { width: 100px; font-weight: 600; flex-shrink: 0; }
+  .layer-row .detail { color: var(--text-secondary); font-size: 13px; }
+  
+  /* Strengths */
+  .strength-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 12px; margin-bottom: 24px;
+  }
+  .strength-item {
+    background: #f0fdf4; border: 1px solid #bbf7d0;
+    border-radius: 8px; padding: 14px 16px; font-size: 13px;
+  }
+  .strength-item .emoji { margin-right: 6px; }
+  
+  /* Stats */
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px; margin-bottom: 32px;
+  }
+  .stat-box {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 18px 20px;
+  }
+  .stat-box .num { font-size: 28px; font-weight: 700; color: var(--accent); }
+  .stat-box .label { font-size: 12px; color: var(--text-secondary); }
+  
+  /* Footer */
+  .footer {
+    text-align: center; padding: 32px; font-size: 12px;
+    color: var(--text-secondary); border-top: 1px solid var(--border);
+  }
+  .footer a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>☀️ 光伏智云管理系统 · 架构分析报告</h1>
+  <div class="subtitle">基于 Matt Pocock 工程技能系统 — 模块 E：代码库架构优化</div>
+  <div class="meta">分析日期：2026-06-25 · Python 3.10+ · PySide6 · SQLite · 版本 2.1</div>
+</div>
+
+<div class="score-banner">
+  <div class="score-item">
+    <div class="value" style="color:#2563eb;">B+</div>
+    <div class="label">整体健康度</div>
+  </div>
+  <div class="score-item">
+    <div class="value" style="color:#16a34a;">⭐ 8.5</div>
+    <div class="label">架构设计</div>
+  </div>
+  <div class="score-item">
+    <div class="value" style="color:#f59e0b;">7.0</div>
+    <div class="label">模块深度</div>
+  </div>
+  <div class="score-item">
+    <div class="value" style="color:#16a34a;">8.0</div>
+    <div class="label">测试覆盖</div>
+  </div>
+  <div class="score-item">
+    <div class="value" style="color:#f59e0b;">6.5</div>
+    <div class="label">可维护性</div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-box">
+      <div class="num">26</div>
+      <div class="label">Tab 页面文件</div>
+    </div>
+    <div class="stat-box">
+      <div class="num">6,213</div>
+      <div class="label">Tab 总行数</div>
+    </div>
+    <div class="stat-box">
+      <div class="num">6</div>
+      <div class="label">服务层文件</div>
+    </div>
+    <div class="stat-box">
+      <div class="num">7</div>
+      <div class="label">数据访问层文件</div>
+    </div>
+    <div class="stat-box">
+      <div class="num">5,898</div>
+      <div class="label">测试代码行数</div>
+    </div>
+    <div class="stat-box">
+      <div class="num">21</div>
+      <div class="label">测试文件数</div>
+    </div>
+  </div>
+
+  <!-- Layer Architecture -->
+  <div class="summary-box">
+    <h2>🏗️ 分层架构总览</h2>
+    <div class="layers">
+      <div class="layer-row" style="background:#eff6ff;">
+        <div class="depth good"></div>
+        <div class="name" style="color:#2563eb;">UI Layer</div>
+        <div class="detail">tabs/ (26 files, 6213 lines) + ui/ (6 files, 1161 lines) — PySide6 QWidget</div>
+      </div>
+      <div class="layer-row" style="background:#e8f5e9;">
+        <div class="depth ok"></div>
+        <div class="name" style="color:#16a34a;">Service Layer</div>
+        <div class="detail">services/ (6 files, 730 lines) — 纯业务逻辑，不依赖 QWidget ✅</div>
+      </div>
+      <div class="layer-row" style="background:#fff3e0;">
+        <div class="depth ok"></div>
+        <div class="name" style="color:#d97706;">Data Layer</div>
+        <div class="detail">db/ (7 files, 1344 lines) — ConnectionPool + CRUD + Schema</div>
+      </div>
+      <div class="layer-row" style="background:#faf5ff;">
+        <div class="depth needs"></div>
+        <div class="name" style="color:#7c3aed;">Domain Layer</div>
+        <div class="detail">models.py (1 file, 255 lines) — 5 dataclasses, Project 是 God Object ⚠️</div>
+      </div>
+    </div>
+    <p style="margin-top:12px; font-size:13px; color:var(--text-secondary);">
+      <strong>评价：</strong>4 层清晰分离，职责边界明确。Service 层纯净不依赖 UI 是最大亮点。Domain 层 Project 模型承载过多职责是主要短板。
+    </p>
+  </div>
+
+  <!-- Strengths -->
+  <div class="section">
+    <div class="section-header">
+      <h2>✅ 架构强项</h2>
+      <span class="badge badge-green">10 项</span>
+    </div>
+    <div class="strength-grid">
+      <div class="strength-item"><span class="emoji">🏛️</span><strong>4层架构</strong> — UI/Service/Data/Domain 职责清晰</div>
+      <div class="strength-item"><span class="emoji">🔌</span><strong>EventBus 单例</strong> — 基于 pyqtSignal 解耦跨模块通信</div>
+      <div class="strength-item"><span class="emoji">📐</span><strong>ITab 接口协议</strong> — ABC 强制实现 + 组合 metaclass</div>
+      <div class="strength-item"><span class="emoji">🧪</span><strong>Service 层纯净</strong> — 不依赖 QWidget，可单独测试</div>
+      <div class="strength-item"><span class="emoji">🌳</span><strong>异常层次体系</strong> — 10 个领域异常类</div>
+      <div class="strength-item"><span class="emoji">🔒</span><strong>安全删除</strong> — 4 层防御（路径校验+回收站+CLI+GUI）</div>
+      <div class="strength-item"><span class="emoji">💾</span><strong>缓存系统</strong> — 双层缓存（LRU+临时）+ 装饰器</div>
+      <div class="strength-item"><span class="emoji">🧩</span><strong>Mixin 拆分</strong> — 大 Tab 按功能拆分为 Mixin</div>
+      <div class="strength-item"><span class="emoji">📋</span><strong>测试覆盖</strong> — 5,898 行测试，含接口协议测试</div>
+      <div class="strength-item"><span class="emoji">🔁</span><strong>数据迁移</strong> — JSON → SQLite 平滑迁移</div>
+    </div>
+  </div>
+
+  <!-- Issues: Critical -->
+  <div class="section">
+    <div class="section-header">
+      <h2>🔴 强烈建议修复</h2>
+      <span class="badge badge-red">3 项</span>
+    </div>
+
+    <div class="card critical">
+      <div class="title">
+        Project 是 God Object，承载 50+ 个字段
+        <span class="level" style="background:#fef2f2;color:#dc2626;">严重</span>
+      </div>
+      <div class="file-path">models.py :132-254 (122 行)</div>
+      <div class="desc">
+        <code>Project</code> 数据类同时管理：基础信息（名称/类型/模式）、农户信息（身份证/姓名/出生/婚姻）、<br>
+        工商业信息（公司名/信用代码/法人/地址）、银行信息、进度状态、3 个嵌套子模型、付款列表、文件字典。<br><br>
+        <strong>影响：</strong>
+        <ul style="margin:4px 0 0 18px;color:var(--text-secondary);">
+          <li>违反单一职责原则 — 修改任一领域都需改动 Project</li>
+          <li>序列化/反序列化复杂 — 大量兼容旧数据逻辑</li>
+          <li>测试困难 — 构造完整 Project 实例成本高</li>
+          <li>并发修改风险 — 多个 Tab 同时写不同字段</li>
+        </ul>
+      </div>
+      <div class="solution">
+        <strong>解决方案：</strong>按业务边界拆分为多个 dataclass：<br>
+        <code>ProjectBasicInfo</code> (名称/类型/模式/kw) · <code>CustomerInfo</code> (农户/个人) · <code>CompanyInfo</code> (工商业) · <code>BankInfo</code> · <code>ProjectProgress</code> · <code>ProjectFiles</code><br>
+        Project 作为聚合根持引用，各自独立序列化。
+      </div>
+    </div>
+
+    <div class="card critical">
+      <div class="title">
+        db/inventory.py 单文件 564 行，功能混杂
+        <span class="level" style="background:#fef2f2;color:#dc2626;">严重</span>
+      </div>
+      <div class="file-path">db/inventory.py (564 行)</div>
+      <div class="desc">
+        同一文件同时处理：物料 CRUD、库存操作、项目领料（一站式事务）、杂项费用类型管理。<br>
+        大量 try/except 块静默吞错（返回 False/None）。<br><br>
+        <strong>影响：</strong>
+        <ul style="margin:4px 0 0 18px;color:var(--text-secondary);">
+          <li>单文件过大，难以阅读和维护</li>
+          <li>try/except 吞异常模式导致问题难以追踪</li>
+          <li>职责不单一 — 杂项费用类型不该放在库存文件</li>
+        </ul>
+      </div>
+      <div class="solution">
+        <strong>解决方案：</strong>拆分为：<br>
+        <code>db/materials.py</code> · <code>db/transactions.py</code> · <code>db/project_materials.py</code> · <code>db/expense_types.py</code><br>
+        统一异常处理策略：使用 <code>@log_exception</code> 装饰器或自定义异常，避免 silent return。
+      </div>
+    </div>
+
+    <div class="card critical">
+      <div class="title">
+        InventoryService 是浅模块 — 纯透传无增值
+        <span class="level" style="background:#fef2f2;color:#dc2626;">严重</span>
+      </div>
+      <div class="file-path">services/inventory_service.py (146 行)</div>
+      <div class="desc">
+        16 个方法，全部为 <code>@staticmethod</code>，每个方法仅做参数校验后直接调用 <code>db.inventory.*</code>。<br>
+        接口面积 ≈ 实现面积 → Matt Pocock 定义的 <strong>浅模块</strong>。<br><br>
+        <strong>影响：</strong>
+        <ul style="margin:4px 0 0 18px;color:var(--text-secondary);">
+          <li>没有减少调用方的认知负担 — 调用方仍需了解 db 层 API</li>
+          <li>不必要的中间层 — 可以直接暴露 db 层函数</li>
+          <li>删除测试：删除这个类，调用方复杂度不会减少</li>
+        </ul>
+      </div>
+      <div class="solution">
+        <strong>解决方案：</strong>两种方向选一：<br>
+        <strong>A.</strong> 深化模块 — 封装复合操作（如"批次入库"含校验+日志+通知）<br>
+        <strong>B.</strong> 合并到 db 层 — 去掉薄服务层，tab 直接调用 db 函数
+      </div>
+    </div>
+  </div>
+
+  <!-- Issues: Warning -->
+  <div class="section">
+    <div class="section-header">
+      <h2>🟡 值得探索的改进</h2>
+      <span class="badge badge-yellow">7 项</span>
+    </div>
+
+    <div class="card warning">
+      <div class="title">
+        _make_default_site() 返回裸 dict，类型不安全
+        <span class="level" style="background:#fffbeb;color:#d97706;">中等</span>
+      </div>
+      <div class="file-path">models.py :36-69, TankanData.sites</div>
+      <div class="desc">
+        <code>sites: List[Dict[str, Any]]</code> — 每个场地有 20+ 个键值对，无类型约束。<br>
+        访问 <code>site["site_length"]</code> 无 IDE 补全和类型检查。
+      </div>
+      <div class="solution">
+        <strong>解决方案：</strong>定义 <code>SiteData</code> dataclass，<code>sites: List[SiteData]</code>。<br>
+        全字段类型安全，IDE 自动补全，序列化用 <code>asdict()</code>。
+      </div>
+    </div>
+
+    <div class="card warning">
+      <div class="title">
+        Mixin 预期隐式契约 — 宿主必须提供特定属性
+        <span class="level" style="background:#fffbeb;color:#d97706;">中等</span>
+      </div>
+      <div class="file-path">tabs/payment/engineering_payment.py · intermediary_payment.py · tankan_tab/gongshang_mixin.py</div>
+      <div class="desc">
+        每个 Mixin 都期望宿主类提供 <code>self.project</code> 和 <code>self._save_data()</code>。<br>
+        这是 <strong>隐式接口</strong> — 无编译时/导入时检查，运行时缺失才报错。
+      </div>
+      <div class="solution">
+        <strong>解决方案：</strong>定义 Protocol 类（PEP 544），Mixin 声明 <code>host: HostProtocol</code>，<br>
+        或在 Mixin 文档中明确声明预期的接口契约。
+      </div>
+    </div>
+
+    <div class="card warning">
+      <div class="title">
+        ConnectionPool 是伪连接池
+        <span class="level" style="background:#fffbeb;color:#d97706;">中等</span>
+      </div>
+      <div class="file-path">db/pool.py</div>
+      <div class="desc">
+        <code>max_connections=1</code>，单连接、<code>acquire()/release()</code> 只是标记 <code>_in_use</code>。<br>
+        对于单用户桌面应用"够用"，但"连接池"的抽象增加了认知复杂度。
+      </div>
+      <div class="solution">
+        <strong>解决方案：</strong>考虑简化为全局连接管理器，或使用 SQLite 的 <code>check_same_thread=False</code> + 互斥锁模式。<br>
+        保留连接池抽象仅当未来有多线程写入需求时才有意义。
+      </div>
+    </div>
+
+    <div class="card warning">
+      <div class="title">
+        导出逻辑嵌入 main.py，与 UI 强耦合
+        <span class="level" style="background:#fffbeb;color:#d97706;">中等</span>
+      </div>
+      <div class="file-path">main.py :536-733 (~200 行)</div>
+      <div class="desc">
+        <code>_do_export_full_report</code>, <code>_do_export_pdf_report</code>, <code>_do_export_zip_archive</code> 等全部在 PVAllInOne 类中。<br>
+        导出逻辑与 UI（QFileDialog、状态栏）耦合，不可单独测试。
+      </div>
+      <div class="solution">
+        <strong>解决方案：</strong>提取为 <code>services/export_service.py</code>，传入文件路径和数据即可。<br>
+        Tab 层负责 UI 交互，Service 层负责导出逻辑。
+      </div>
+    </div>
+
+    <div class="card warning">
+      <div class="title">
+        Service 层中使用延迟导入（from db.xxx import...）
+        <span class="level" style="background:#fffbeb;color:#d97706;">低</span>
+      </div>
+      <div class="file-path">services/project_service.py · inventory_service.py</div>
+      <div class="desc">
+        每个方法内部 import db 模块，避免了循环引用但隐藏了依赖关系。<br>
+        无法通过文件顶部的 import 语句理解依赖图。
+      </div>
+      <div class="solution">
+        <strong>解决方案：</strong>在 <code>services/__init__.py</code> 统一暴露 db 接口，顶层导入。<br>
+        或重构为 <code>from db import inventory as db_inv</code> 的模块级导入。
+      </div>
+    </div>
+
+    <div class="card warning">
+      <div class="title">
+        内联 QSS 样式字符串 — 样式与逻辑混合
+        <span class="level" style="background:#fffbeb;color:#d97706;">低</span>
+      </div>
+      <div class="file-path">tabs/inventory_tab/__init__.py 等多处</div>
+      <div class="desc">
+        20+ 行 QSS 字符串内联在 Python 代码中，部分 Tab 使用不同的颜色/间距。<br>
+        样式一致性难以保证。
+      </div>
+      <div class="solution">
+        <strong>解决方案：</strong>将所有公共样式移到 <code>styles/style.qss</code>，Tab 级特殊样式使用统一的 CSS 类名。
+      </div>
+    </div>
+
+    <div class="card warning">
+      <div class="title">
+        cost_tab.py 使用 processEvents() 绕开布局问题
+        <span class="level" style="background:#fffbeb;color:#d97706;">低</span>
+      </div>
+      <div class="file-path">tabs/cost_tab.py :69</div>
+      <div class="desc">
+        <code>QApplication.processEvents()</code> 在 <code>load_data()</code> 中调用以清空旧 widget。<br>
+        这是代码异味 — 表明 widget 生命周期管理不当。
+      </div>
+      <div class="solution">
+        <strong>解决方案：</strong>使用 <code>QStackedWidget</code> 替代手动 <code>_clear_layout()</code> + <code>processEvents()</code>，<br>
+        利用它的页面切换机制避免直接操作父 layout。
+      </div>
+    </div>
+  </div>
+
+  <!-- Issues: Info -->
+  <div class="section">
+    <div class="section-header">
+      <h2>🔵 建议观察</h2>
+      <span class="badge badge-blue">5 项</span>
+    </div>
+
+    <div class="card info">
+      <div class="title">
+        日志级别不一致
+      </div>
+      <div class="file-path">多处</div>
+      <div class="desc">部分 try/except 使用 <code>logger.error</code>，部分使用 <code>logger.warning</code>。应统一为：不可恢复=ERROR，可恢复=WARNING。</div>
+    </div>
+
+    <div class="card info">
+      <div class="title">
+        部分函数类型标注不完整
+      </div>
+      <div class="file-path">db/inventory.py 等</div>
+      <div class="desc">部分函数标注返回 <code>bool</code> 但实际也返回 <code>int</code>/<code>None</code>。建议严格标注返回类型。</div>
+    </div>
+
+    <div class="card info">
+      <div class="title">
+        docstring 质量参差不齐
+      </div>
+      <div class="file-path">全局</div>
+      <div class="desc">base_tab.py 的 docstring 很详细（含 use cases），但大部分 tab 文件缺少足够的接口文档。建议统一使用 NumPy/Sphinx 风格。</div>
+    </div>
+
+    <div class="card info">
+      <div class="title">
+        _migrate_rename_column() 静默忽略失败
+      </div>
+      <div class="file-path">db/schema.py :133-138</div>
+      <div class="desc">列重命名操作仅在 SQLite ≥ 3.25 时生效。低版本静默不执行，可能导致数据不一致。建议加日志警告。</div>
+    </div>
+
+    <div class="card info">
+      <div class="title">
+        tests/conftest.py 创建 QApplication 副作用
+      </div>
+      <div class="file-path">tests/conftest.py</div>
+      <div class="desc">每个测试会话创建 QApplication 实例，在 CI 环境可能引起显示问题。建议使用 <code>QApplication.instance()</code> + 条件创建。</div>
+    </div>
+  </div>
+
+  <!-- Improvement Summary -->
+  <div class="summary-box">
+    <h2>📈 改进路线图</h2>
+    <table style="width:100%;font-size:14px;border-collapse:collapse;">
+      <thead>
+        <tr style="border-bottom:2px solid var(--border);">
+          <th style="text-align:left;padding:8px 12px;">优先级</th>
+          <th style="text-align:left;padding:8px 12px;">改进项</th>
+          <th style="text-align:left;padding:8px 12px;">预期收益</th>
+          <th style="text-align:left;padding:8px 12px;">工作量</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:10px 12px;"><span style="color:#dc2626;font-weight:700;">P0</span></td>
+          <td style="padding:10px 12px;">Project 拆分为多个领域 dataclass</td>
+          <td style="padding:10px 12px;color:var(--text-secondary);">可维护性 ↑ 测试性 ↑ 序列化简化</td>
+          <td style="padding:10px 12px;">⭐⭐ 2-3天</td>
+        </tr>
+        <tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:10px 12px;"><span style="color:#dc2626;font-weight:700;">P0</span></td>
+          <td style="padding:10px 12px;">db/inventory.py 按领域拆分</td>
+          <td style="padding:10px 12px;color:var(--text-secondary);">可读性 ↑ 错误追踪 ↑</td>
+          <td style="padding:10px 12px;">⭐⭐ 1-2天</td>
+        </tr>
+        <tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:10px 12px;"><span style="color:#dc2626;font-weight:700;">P0</span></td>
+          <td style="padding:10px 12px;">InventoryService 深化或合并</td>
+          <td style="padding:10px 12px;color:var(--text-secondary);">消除透传层，降低认知负担</td>
+          <td style="padding:10px 12px;">⭐ 0.5天</td>
+        </tr>
+        <tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:10px 12px;"><span style="color:#d97706;font-weight:700;">P1</span></td>
+          <td style="padding:10px 12px;">导出逻辑提取到 ExportService</td>
+          <td style="padding:10px 12px;color:var(--text-secondary);">可测试性 ↑ 职责分离</td>
+          <td style="padding:10px 12px;">⭐⭐ 1-2天</td>
+        </tr>
+        <tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:10px 12px;"><span style="color:#d97706;font-weight:700;">P1</span></td>
+          <td style="padding:10px 12px;">SiteData 类型化</td>
+          <td style="padding:10px 12px;color:var(--text-secondary);">类型安全 ↑ IDE 体验 ↑</td>
+          <td style="padding:10px 12px;">⭐ 0.5天</td>
+        </tr>
+        <tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:10px 12px;"><span style="color:#d97706;font-weight:700;">P1</span></td>
+          <td style="padding:10px 12px;">Mixin 隐式契约显式化（Protocol）</td>
+          <td style="padding:10px 12px;color:var(--text-secondary);">编译时检查 ↑ 减少运行时错误</td>
+          <td style="padding:10px 12px;">⭐ 0.5天</td>
+        </tr>
+        <tr style="padding:10px 12px;">
+          <td style="padding:10px 12px;"><span style="color:#0891b2;font-weight:700;">P2</span></td>
+          <td style="padding:10px 12px;">内联 QSS 迁移到样式文件</td>
+          <td style="padding:10px 12px;color:var(--text-secondary);">样式统一 ↑ 维护简化</td>
+          <td style="padding:10px 12px;">⭐⭐ 1天</td>
+        </tr>
+        <tr style="padding:10px 12px;">
+          <td style="padding:10px 12px;"><span style="color:#0891b2;font-weight:700;">P2</span></td>
+          <td style="padding:10px 12px;">日志级别统一 + 类型标注补充</td>
+          <td style="padding:10px 12px;color:var(--text-secondary);">代码质量 ↑ 排查效率 ↑</td>
+          <td style="padding:10px 12px;">⭐ 0.5天</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<div class="footer">
+  光伏智云管理系统 · 架构分析报告 · 基于 Matt Pocock 工程技能树 · 生成于 2026-06-25
+</div>
+
+</body>
+</html>

@@ -1,0 +1,1514 @@
+[
+  {
+    "code": "51.0",
+    "name": "3.2焊条",
+    "spec": "",
+    "unit": "箱",
+    "stock": 14.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "47.0",
+    "name": "45°弯头",
+    "spec": "75",
+    "unit": "个",
+    "stock": 120.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "45.0",
+    "name": "90°弯头",
+    "spec": "40",
+    "unit": "个",
+    "stock": 89.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "46.0",
+    "name": "90°弯头",
+    "spec": "75",
+    "unit": "个",
+    "stock": 33.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "52.0",
+    "name": "998密封胶",
+    "spec": "",
+    "unit": "管",
+    "stock": 525.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "102.0",
+    "name": "B6连接板",
+    "spec": "20*180*400",
+    "unit": "块",
+    "stock": 6.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "103.0",
+    "name": "B7连接板",
+    "spec": "20*250*700",
+    "unit": "块",
+    "stock": 7.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "164.0",
+    "name": "C型钢檩条",
+    "spec": "140*2.5*3",
+    "unit": "根",
+    "stock": 72.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "37.0",
+    "name": "M8*30内六螺栓",
+    "spec": "",
+    "unit": "套",
+    "stock": 2780.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "73.0",
+    "name": "MC4插头",
+    "spec": "",
+    "unit": "套",
+    "stock": 1775.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "153.0",
+    "name": "M水槽",
+    "spec": "",
+    "unit": "米",
+    "stock": 780.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "154.0",
+    "name": "M水槽",
+    "spec": "125*50*6",
+    "unit": "根",
+    "stock": 507.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "50.0",
+    "name": "PVC管卡",
+    "spec": "",
+    "unit": "个",
+    "stock": 294.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "161.0",
+    "name": "U型水槽",
+    "spec": "80*20*1.253",
+    "unit": "根",
+    "stock": 549.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "nan",
+    "name": "nan",
+    "spec": "",
+    "unit": "",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "48.0",
+    "name": "三通",
+    "spec": "40",
+    "unit": "个",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "49.0",
+    "name": "三通",
+    "spec": "75",
+    "unit": "个",
+    "stock": 72.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "41.0",
+    "name": "下水漏斗",
+    "spec": "75",
+    "unit": "个",
+    "stock": 40.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "42.0",
+    "name": "下水管",
+    "spec": "75*4000",
+    "unit": "根",
+    "stock": 106.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "30.0",
+    "name": "不锈钢螺栓",
+    "spec": "M12*80",
+    "unit": "根",
+    "stock": 1377.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "31.0",
+    "name": "不锈钢螺栓",
+    "spec": "M12*100",
+    "unit": "根",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "54.0",
+    "name": "不锈钢马安卡",
+    "spec": "",
+    "unit": "个",
+    "stock": 590.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "34.0",
+    "name": "中压块",
+    "spec": "60mm",
+    "unit": "套",
+    "stock": 1342.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "36.0",
+    "name": "中担板",
+    "spec": "125",
+    "unit": "个",
+    "stock": 4976.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "156.0",
+    "name": "主水槽",
+    "spec": "主水槽",
+    "unit": "根",
+    "stock": 75.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "11.0",
+    "name": "交流铝线缆",
+    "spec": "3*50+1*25",
+    "unit": "米",
+    "stock": 165.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "12.0",
+    "name": "交流铝线缆",
+    "spec": "3*25+1*16",
+    "unit": "米",
+    "stock": 863.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "13.0",
+    "name": "交流铝线缆",
+    "spec": "3*35+1*16",
+    "unit": "米",
+    "stock": 920.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "14.0",
+    "name": "交流铝线缆",
+    "spec": "3*70+1*35",
+    "unit": "米",
+    "stock": 400.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "15.0",
+    "name": "交流铝线缆",
+    "spec": "3*95+1*50",
+    "unit": "米",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "16.0",
+    "name": "交流铝线缆",
+    "spec": "3*185+1*95",
+    "unit": "米",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "17.0",
+    "name": "交流铝线缆",
+    "spec": "3*150+1*70",
+    "unit": "米",
+    "stock": 205.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "18.0",
+    "name": "交流铝线缆",
+    "spec": "3*240+1*120",
+    "unit": "米",
+    "stock": 250.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "93.0",
+    "name": "低压电缆",
+    "spec": "3*300+1*150",
+    "unit": "米",
+    "stock": 46.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "90.0",
+    "name": "内六角螺丝（不锈钢）",
+    "spec": "M8*25",
+    "unit": "套",
+    "stock": 450.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "108.0",
+    "name": "冲击钻头",
+    "spec": "16*500",
+    "unit": "根",
+    "stock": 2.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "109.0",
+    "name": "冲击钻头",
+    "spec": "18*600",
+    "unit": "根",
+    "stock": 2.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "56.0",
+    "name": "包塑金属软管",
+    "spec": "40*20",
+    "unit": "盘",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "57.0",
+    "name": "包塑金属软管",
+    "spec": "25*30",
+    "unit": "盘",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "160.0",
+    "name": "包边水槽",
+    "spec": "包边水槽",
+    "unit": "根",
+    "stock": 580.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "107.0",
+    "name": "化学锚栓",
+    "spec": "M20*180",
+    "unit": "套",
+    "stock": 35.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "33.0",
+    "name": "压块紧固套件",
+    "spec": "105U热镀锌",
+    "unit": "套",
+    "stock": 6175.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "129.0",
+    "name": "古瑞瓦特逆变器",
+    "spec": "30KW",
+    "unit": "台",
+    "stock": 1.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "130.0",
+    "name": "古瑞瓦特逆变器",
+    "spec": "40kw",
+    "unit": "台",
+    "stock": 1.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "131.0",
+    "name": "固德威逆变器",
+    "spec": "23KW",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "132.0",
+    "name": "固德威逆变器",
+    "spec": "25KW",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "133.0",
+    "name": "固德威逆变器",
+    "spec": "40KW",
+    "unit": "台",
+    "stock": 1.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "134.0",
+    "name": "固德威逆变器",
+    "spec": "30KW",
+    "unit": "台",
+    "stock": 1.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "135.0",
+    "name": "固德威逆变器",
+    "spec": "110kw",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "136.0",
+    "name": "固德威逆变器",
+    "spec": "70kw",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "137.0",
+    "name": "固德威逆变器",
+    "spec": "100kw",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "138.0",
+    "name": "固德威逆变器",
+    "spec": "150kw",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "139.0",
+    "name": "固德威逆变器",
+    "spec": "60KW",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "140.0",
+    "name": "固德威逆变器",
+    "spec": "80KW",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "141.0",
+    "name": "固德威逆变器",
+    "spec": "110KW",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "163.0",
+    "name": "圆钢管",
+    "spec": "133*3.5*6",
+    "unit": "根",
+    "stock": 1.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "80.0",
+    "name": "大膨胀塞",
+    "spec": "",
+    "unit": "包",
+    "stock": 27.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "81.0",
+    "name": "小膨胀塞",
+    "spec": "",
+    "unit": "包",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "100.0",
+    "name": "屋脊板",
+    "spec": "33*400*982",
+    "unit": "块",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "101.0",
+    "name": "屋脊板",
+    "spec": "33*1303*982",
+    "unit": "块",
+    "stock": 2.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "155.0",
+    "name": "屋脊水槽",
+    "spec": "屋脊水槽",
+    "unit": "根",
+    "stock": 148.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "117.0",
+    "name": "并网箱",
+    "spec": "150+150+150",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "118.0",
+    "name": "并网箱",
+    "spec": "150+150",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "119.0",
+    "name": "并网箱",
+    "spec": "100KW",
+    "unit": "台",
+    "stock": 1.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "120.0",
+    "name": "并网箱",
+    "spec": "150kw",
+    "unit": "台",
+    "stock": 1.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "121.0",
+    "name": "并网箱",
+    "spec": "150kw+100kw",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "122.0",
+    "name": "并网箱",
+    "spec": "60kw（30+30)",
+    "unit": "台",
+    "stock": 2.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "123.0",
+    "name": "并网箱",
+    "spec": "100+100+100",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "124.0",
+    "name": "并网箱",
+    "spec": "100+100",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "115.0",
+    "name": "并网箱30-50KW",
+    "spec": "XM-04",
+    "unit": "台",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "116.0",
+    "name": "并网箱50-60KW",
+    "spec": "",
+    "unit": "",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "114.0",
+    "name": "扎线",
+    "spec": "",
+    "unit": "米",
+    "stock": 100.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "55.0",
+    "name": "扎线",
+    "spec": "",
+    "unit": "盘",
+    "stock": 3.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "38.0",
+    "name": "接地圆钢",
+    "spec": "12*6000",
+    "unit": "根",
+    "stock": 211.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "39.0",
+    "name": "接地扁铁",
+    "spec": "4*40*6000",
+    "unit": "根",
+    "stock": 151.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "10.0",
+    "name": "接地铜线缆",
+    "spec": "1*16mm²",
+    "unit": "米",
+    "stock": 681.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "151.0",
+    "name": "支架",
+    "spec": "U41*21*20*1200",
+    "unit": "根",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "152.0",
+    "name": "支架",
+    "spec": "U41*51*2*6000",
+    "unit": "根",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "22.0",
+    "name": "斜梁连接板",
+    "spec": "150*60*6",
+    "unit": "块",
+    "stock": 35.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "110.0",
+    "name": "方垫片",
+    "spec": "",
+    "unit": "片",
+    "stock": 600.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "142.0",
+    "name": "方管",
+    "spec": "80*80*6000",
+    "unit": "根",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "143.0",
+    "name": "方管",
+    "spec": "60*40*2*6000",
+    "unit": "根",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "144.0",
+    "name": "方管",
+    "spec": "50*50*2*6000",
+    "unit": "根",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "145.0",
+    "name": "方管",
+    "spec": "40*80*2*6000",
+    "unit": "根",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "146.0",
+    "name": "方管",
+    "spec": "40*40*2*6000",
+    "unit": "根",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "147.0",
+    "name": "方管",
+    "spec": "140*140*3*6000",
+    "unit": "根",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "148.0",
+    "name": "方管",
+    "spec": "120*120*4*6000",
+    "unit": "根",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "149.0",
+    "name": "方管",
+    "spec": "100*50*2.5*6000",
+    "unit": "根",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "150.0",
+    "name": "方管",
+    "spec": "100*100*6000",
+    "unit": "根",
+    "stock": 8.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "82.0",
+    "name": "方管堵头",
+    "spec": "6*4",
+    "unit": "包",
+    "stock": 2.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "128.0",
+    "name": "晶澳光伏板",
+    "spec": "720w",
+    "unit": "块",
+    "stock": 670.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "25.0",
+    "name": "柱底钢板",
+    "spec": "170*100*6",
+    "unit": "块",
+    "stock": 40.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "26.0",
+    "name": "柱底钢板",
+    "spec": "200*200*6",
+    "unit": "块",
+    "stock": 106.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "27.0",
+    "name": "柱底钢板",
+    "spec": "200*200*8",
+    "unit": "块",
+    "stock": 172.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "28.0",
+    "name": "柱底钢板",
+    "spec": "300*300*8",
+    "unit": "块",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "29.0",
+    "name": "柱底钢板",
+    "spec": "300*300*6",
+    "unit": "块",
+    "stock": 209.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "32.0",
+    "name": "柱脚加劲板",
+    "spec": "100*45*4",
+    "unit": "块",
+    "stock": 34.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "97.0",
+    "name": "桥架",
+    "spec": "200*100",
+    "unit": "米",
+    "stock": 144.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "98.0",
+    "name": "桥架",
+    "spec": "100*50",
+    "unit": "米",
+    "stock": 754.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "111.0",
+    "name": "桥架接地连接线",
+    "spec": "",
+    "unit": "根",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "159.0",
+    "name": "横向水槽",
+    "spec": "横向水槽",
+    "unit": "根",
+    "stock": 45.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "76.0",
+    "name": "横担瓷壶",
+    "spec": "墙上",
+    "unit": "套",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "77.0",
+    "name": "横担瓷壶",
+    "spec": "杆上",
+    "unit": "套",
+    "stock": 25.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "125.0",
+    "name": "正泰光伏板",
+    "spec": "585",
+    "unit": "块",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "91.0",
+    "name": "水管胶（小桶）",
+    "spec": "",
+    "unit": "桶",
+    "stock": 59.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "113.0",
+    "name": "灭火器",
+    "spec": "",
+    "unit": "个",
+    "stock": 44.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "112.0",
+    "name": "灭火器箱",
+    "spec": "",
+    "unit": "个",
+    "stock": 22.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "78.0",
+    "name": "灰防锈漆",
+    "spec": "",
+    "unit": "桶",
+    "stock": 12.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "96.0",
+    "name": "热缩管",
+    "spec": "70*120",
+    "unit": "套",
+    "stock": 17.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "94.0",
+    "name": "热镀锌顶板",
+    "spec": "140*140*4",
+    "unit": "块",
+    "stock": 90.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "43.0",
+    "name": "直接头",
+    "spec": "40",
+    "unit": "个",
+    "stock": 87.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "44.0",
+    "name": "直接头",
+    "spec": "75",
+    "unit": "个",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "19.0",
+    "name": "直流铜线",
+    "spec": "黑1*4mm²*200",
+    "unit": "米",
+    "stock": 2137.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "20.0",
+    "name": "直流铜线",
+    "spec": "红1*4mm²*200",
+    "unit": "米",
+    "stock": 2246.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "165.0",
+    "name": "禾望逆变器",
+    "spec": "150KW",
+    "unit": "台",
+    "stock": 4.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "166.0",
+    "name": "禾望逆变器",
+    "spec": "100KW",
+    "unit": "台",
+    "stock": 4.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "92.0",
+    "name": "稀料7公斤",
+    "spec": "",
+    "unit": "桶",
+    "stock": 2.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "85.0",
+    "name": "红胶带",
+    "spec": "",
+    "unit": "卷",
+    "stock": 167.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "157.0",
+    "name": "纵向小水槽",
+    "spec": "纵向小水槽",
+    "unit": "根",
+    "stock": 1182.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "158.0",
+    "name": "纵向水槽",
+    "spec": "纵向水槽",
+    "unit": "根",
+    "stock": 165.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "53.0",
+    "name": "线管",
+    "spec": "40",
+    "unit": "根",
+    "stock": 4.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "89.0",
+    "name": "绿胶带",
+    "spec": "",
+    "unit": "卷",
+    "stock": 131.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "84.0",
+    "name": "绿自喷漆",
+    "spec": "",
+    "unit": "桶",
+    "stock": 3.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "40.0",
+    "name": "自攻丝不锈钢",
+    "spec": "ST5.5*25",
+    "unit": "只",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "87.0",
+    "name": "蓝胶带",
+    "spec": "",
+    "unit": "卷",
+    "stock": 155.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "104.0",
+    "name": "螺栓",
+    "spec": "M24*80",
+    "unit": "套",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "105.0",
+    "name": "螺栓",
+    "spec": "M12",
+    "unit": "套",
+    "stock": 1286.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "106.0",
+    "name": "螺栓",
+    "spec": "12*400",
+    "unit": "根",
+    "stock": 100.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "74.0",
+    "name": "角钢",
+    "spec": "40*2.5+6000",
+    "unit": "根",
+    "stock": 28.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "162.0",
+    "name": "角铁",
+    "spec": "40*40*4*6000",
+    "unit": "根",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "99.0",
+    "name": "走道板",
+    "spec": "33*400*2384",
+    "unit": "块",
+    "stock": 14.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "35.0",
+    "name": "边压块",
+    "spec": "60mm",
+    "unit": "套",
+    "stock": 32.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "58.0",
+    "name": "逆变器雨棚",
+    "spec": "800*500",
+    "unit": "个",
+    "stock": 24.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "126.0",
+    "name": "通威光伏板",
+    "spec": "635w",
+    "unit": "块",
+    "stock": 8.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "127.0",
+    "name": "通威光伏板",
+    "spec": "710w",
+    "unit": "块",
+    "stock": 159.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "95.0",
+    "name": "钻尾丝",
+    "spec": "5.5*25",
+    "unit": "合",
+    "stock": 99.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "59.0",
+    "name": "铜开口鼻子",
+    "spec": "",
+    "unit": "个",
+    "stock": 409.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "2.0",
+    "name": "铜线电缆",
+    "spec": "5*10",
+    "unit": "米",
+    "stock": 38.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "3.0",
+    "name": "铜线电缆",
+    "spec": "5*16",
+    "unit": "米",
+    "stock": 70.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "4.0",
+    "name": "铜线电缆",
+    "spec": "4*16",
+    "unit": "米",
+    "stock": 69.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "5.0",
+    "name": "铜线电缆",
+    "spec": "3*25+2*16",
+    "unit": "米",
+    "stock": 22.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "6.0",
+    "name": "铜线电缆",
+    "spec": "3*35+2*16",
+    "unit": "米",
+    "stock": 18.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "7.0",
+    "name": "铜线电缆",
+    "spec": "3*50+2*25",
+    "unit": "米",
+    "stock": 30.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "8.0",
+    "name": "铜线电缆",
+    "spec": "3*70+2*35",
+    "unit": "米",
+    "stock": 28.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "9.0",
+    "name": "铜线电缆",
+    "spec": "3*95+2*50",
+    "unit": "米",
+    "stock": 40.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "61.0",
+    "name": "铜铝鼻子",
+    "spec": "16mm²",
+    "unit": "个",
+    "stock": 81.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "62.0",
+    "name": "铜铝鼻子",
+    "spec": "25mm²",
+    "unit": "个",
+    "stock": 97.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "63.0",
+    "name": "铜铝鼻子",
+    "spec": "35mm²",
+    "unit": "个",
+    "stock": 108.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "64.0",
+    "name": "铜铝鼻子",
+    "spec": "185mm²",
+    "unit": "个",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "65.0",
+    "name": "铜铝鼻子",
+    "spec": "150mm²",
+    "unit": "个",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "66.0",
+    "name": "铜铝鼻子",
+    "spec": "95mm²",
+    "unit": "个",
+    "stock": 4.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "67.0",
+    "name": "铜铝鼻子",
+    "spec": "120mm²",
+    "unit": "个",
+    "stock": 174.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "68.0",
+    "name": "铜铝鼻子",
+    "spec": "240mm²",
+    "unit": "个",
+    "stock": 192.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "69.0",
+    "name": "铜铝鼻子直板",
+    "spec": "16mm²",
+    "unit": "个",
+    "stock": 8.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "70.0",
+    "name": "铜铝鼻子直板",
+    "spec": "25mm²",
+    "unit": "个",
+    "stock": 13.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "71.0",
+    "name": "铜铝鼻子直板",
+    "spec": "35mm²",
+    "unit": "个",
+    "stock": 36.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "72.0",
+    "name": "铜铝鼻子直板",
+    "spec": "50mm²",
+    "unit": "个",
+    "stock": 10.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "60.0",
+    "name": "铜鼻子",
+    "spec": "16mm²",
+    "unit": "个",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "23.0",
+    "name": "银粉漆",
+    "spec": "",
+    "unit": "桶",
+    "stock": 8.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "24.0",
+    "name": "银粉自喷漆",
+    "spec": "",
+    "unit": "箱",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "75.0",
+    "name": "防水沥青",
+    "spec": "",
+    "unit": "桶",
+    "stock": 11.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "79.0",
+    "name": "防火泥",
+    "spec": "",
+    "unit": "包",
+    "stock": 12.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "21.0",
+    "name": "防雷穿刺垫片",
+    "spec": "",
+    "unit": "个",
+    "stock": 0.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "86.0",
+    "name": "黄胶带",
+    "spec": "",
+    "unit": "卷",
+    "stock": 140.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "83.0",
+    "name": "黄自喷漆",
+    "spec": "",
+    "unit": "桶",
+    "stock": 3.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "88.0",
+    "name": "黑胶带",
+    "spec": "",
+    "unit": "卷",
+    "stock": 224.0,
+    "warning": 10.0,
+    "category": ""
+  },
+  {
+    "code": "1.0",
+    "name": "铜线电缆",
+    "spec": "5*6",
+    "unit": "米",
+    "stock": 40.0,
+    "warning": 10.0,
+    "category": "主材"
+  },
+  {
+    "code": "CBL-001",
+    "name": "测试线缆",
+    "spec": "PV1-F 4mm²",
+    "unit": "米",
+    "stock": 100.0,
+    "warning": 20.0,
+    "category": "线缆"
+  }
+]

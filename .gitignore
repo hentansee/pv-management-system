@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project runtime logs
+*.log
+logs/
+
+# SQLite WAL
+*.db-wal
+*.db-shm
+
+# Theme preference
+.theme_pref
+
+# Test artifacts
+tests/*.png
+
+# === 开源安全：生产数据（绝对不能提交） ===
+pv_data.db
+备份/
+光伏项目库/
+
+# === 开源安全：构建产物 ===
+coverage_report/
+output/
+nul
+
+# === 开源安全：AI 工作记忆 ===
+.workbuddy/
+
+# === 开源安全：临时文件 ===
+inventory.db.bak
+test_tmp.db
+test_out.txt
+test_output.txt

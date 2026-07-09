@@ -1,0 +1,30 @@
+# 光伏智云管理系统 - 依赖清单
+# 安装: pip install -r requirements.txt
+#
+# PySide6 和 numpy 为核心依赖，其余按需安装。
+# 注: pv_designer 已剥离为独立项目，其特定依赖（ezdxf, reportlab 等）不再需要。
+
+# === 核心框架 ===
+PySide6>=6.5.0
+
+# === 数据处理 ===
+numpy>=1.24.0
+pandas>=1.5.0
+
+# === AI 推理（屋顶检测/分割）===
+opencv-python>=4.8.0
+onnxruntime>=1.15.0
+
+# === 报表导出 ===
+openpyxl>=3.1.0
+python-docx>=1.0.0
+docx2pdf>=0.2.0
+
+# === 可视化 ===
+matplotlib>=3.7.0
+
+# === 地理/空间分析 ===
+shapely>=2.0.0
+
+# === 安全删除 ===
+send2trash>=1.8.0
