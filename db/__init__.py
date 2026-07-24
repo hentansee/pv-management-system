@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 统一数据访问层 — 项目数据和库存数据的统一管理
 
@@ -14,12 +13,14 @@ from db.pool import (
     get_pool, close_pool,
     init_database,
 )
-from db.compat import ConnectionPool  # 兼容旧版测试（test_db_pool.py）
+
+# DB 层错误处理：失败信号（区分「真无数据」vs「加载失败」）
+from db._error import clear_last_db_error, get_last_db_error
 
 # 项目 CRUD
 from db.projects import (
-    save_project, load_project, delete_project,
-    list_projects, project_exists,
+    save_project, save_projects, load_project, delete_project,
+    list_projects, list_projects_full, project_exists, rename_project,
 )
 
 # 中央物料库 CRUD + 库存操作
@@ -27,8 +28,16 @@ from db.materials import (
     get_materials, get_material, add_material,
     update_material, delete_material,
     get_low_stock_materials, get_materials_stats,
-    reduce_inventory_stock, add_inventory_stock,
+    reduce_material_stock, add_material_stock,
     clear_all_materials, get_material_categories,
+    bulk_upsert_materials,
+)
+
+# 库存流水查询 + 写入
+from db.stock_transactions import (
+    get_transactions, get_project_usage_summary,
+    record_stock_transaction,
+    STOCK_IN, STOCK_OUT, STOCK_TYPE_DISPLAY,
 )
 
 # 项目领料管理
@@ -54,5 +63,15 @@ from db.specs import (
 
 # 数据迁移
 from db.schema import migrate_from_old_format
+
+# 付款记录独立表
+from db.project_payments import (
+    get_payments, get_payment, get_all_project_payments,
+    add_payment, update_payment, delete_payment,
+    delete_all_project_payments, save_payments_batch,
+    migrate_payments_from_project, has_migrated_payments,
+    migrate_all_project_payments,
+    PAY_TYPE_ENGINEERING, PAY_TYPE_INTERMEDIARY, PAY_TYPE_MISC,
+)
 
 logger = logging.getLogger(__name__)

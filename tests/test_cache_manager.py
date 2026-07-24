@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 缓存模块测试 — test_cache_manager.py
 
@@ -345,3 +344,23 @@ class TestCacheDecoratorEdge:
         assert call_count[0] == 1
         assert greet("World") == "Hello, World!"
         assert call_count[0] == 1
+
+    def test_decorator_survives_singleton_reset(self):
+        """GUARD（跨测试污染根因）：@cache 装饰器必须在每次调用时取「当前」单例，
+        不能攥着装饰期捕获的旧实例。否则某测试 autouse fixture 把
+        ``CacheManager._instance`` 置 None 后，temp_db.clear() 清掉的是新单例，
+        旧缓存永不失效 → 全量跑 test_device_tab_ui 出现 rowCount=0 的假失败。"""
+        call_count = [0]
+
+        @cache(ttl=120)
+        def cached_fn(x):
+            call_count[0] += 1
+            return x * 2
+
+        assert cached_fn(5) == 10       # 首次执行
+        assert call_count[0] == 1
+        # 模拟 test_cache_manager.py 的 autouse fixture 把单例置空
+        CacheManager._instance = None
+        # 修复后：装饰器取「当前」新单例（空缓存），应重新执行
+        assert cached_fn(5) == 10
+        assert call_count[0] == 2

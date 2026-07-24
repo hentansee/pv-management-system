@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem, QLineEdit, QLabel, QProgressBar,
     QAbstractItemView, QFileDialog, QInputDialog, QDialog,
     QComboBox, QFormLayout, QDialogButtonBox,
-    QApplication,
+    QApplication, QMessageBox,
 )
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from models import Project
@@ -19,10 +19,29 @@ from config import STYLE_SHEET, WindowConfig, PanelConfig, CacheConfig, ROOT_PAT
 from utils import show_error_message, show_warning_message, show_success_message, confirm_action
 from event_bus import EventBus
 from services import ProjectService
+from services import kanban_service
+from services.kanban_engine import (
+    format_capacity_summary, current_stage_label, parse_panel_watt,
+)
+from db import get_low_stock_materials
 from handlers.export_handler import ExportHandler
 from tabs.tab_manager import TabManager
 
 logger = logging.getLogger(__name__)
+
+
+def _global_except_hook(exc_type, exc_value, exc_tb):
+    """顶层未捕获异常的兜底：记录日志并弹窗提示。"""
+    logger.error("未捕获的顶层异常", exc_info=(exc_type, exc_value, exc_tb))
+    app = QApplication.instance()
+    if app is not None:
+        try:
+            QMessageBox.critical(
+                None, "未预期的错误",
+                f"程序遇到未预期错误：{exc_value}\n已记录到日志，请重启软件。",
+            )
+        except Exception:
+            pass
 
 
 class PVAllInOne(QMainWindow):
@@ -51,6 +70,7 @@ class PVAllInOne(QMainWindow):
         # 初始化UI
         self.init_ui()
         QTimer.singleShot(CacheConfig.ALERT_CHECK_DELAY, self._check_alerts)
+        QTimer.singleShot(0, self._report_load_error)  # 启动后报告 DB 加载失败（R2-A）
 
     def load_data(self) -> list[Project]:
         """委托 ProjectService 加载数据"""
@@ -63,6 +83,10 @@ class PVAllInOne(QMainWindow):
         except Exception as e:
             logger.error(f"数据保存失败: {e}", exc_info=True)
             show_error_message(self, "保存失败", f"项目数据保存失败，请检查日志: {e}")
+        else:
+            # 数据已变更：失效成本/用料聚合缓存，避免展示陈旧值
+            from event_bus import EventBus
+            EventBus.instance().cache_clear_requested.emit()
 
     def get_project_path(self) -> str:
         """委托 ProjectService 获取项目路径"""
@@ -227,7 +251,6 @@ class PVAllInOne(QMainWindow):
     def _check_alerts(self):
         """检查库存告警"""
         try:
-            from db import get_low_stock_materials
             low = get_low_stock_materials()
             if low:
                 self.alert_label.setText(f"⚠️ {len(low)} 种物料库存不足，点击查看")
@@ -236,11 +259,10 @@ class PVAllInOne(QMainWindow):
                 self.alert_label.hide()
         except Exception:
             self.alert_label.hide()
-    
+
     def _show_alert_detail(self):
         """显示库存告警详情"""
         try:
-            from db import get_low_stock_materials
             low = get_low_stock_materials()
             if low:
                 msg = "\n".join(
@@ -255,26 +277,44 @@ class PVAllInOne(QMainWindow):
     
     def refresh_project_list(self):
         self.project_list.clear()
-        
+
         keyword = self.search_input.text().strip().lower()
         filtered = [p for p in self.projects if not keyword or keyword in p.name.lower()]
-        
+
         huyong_group = QTreeWidgetItem(self.project_list)
         huyong_group.setText(0, "🏠 户用光伏")
         gongshang_group = QTreeWidgetItem(self.project_list)
         gongshang_group.setText(0, "🏭 工商业光伏")
-        
+
+        # 批量取看板数据，避免每项目单独查 DB（N+1 防护）
+        try:
+            all_kb = kanban_service.list_all()
+        except Exception:
+            all_kb = {}
+
         for p in filtered:
             item = QTreeWidgetItem()
-            status_icon = "✅" if p.is_completed else "🔄" if p.is_progress else "⏳"
-            item.setText(0, f"{status_icon} {p.name}")
+            kb = all_kb.get(p.name) or {}
+            stages = kb.get("stages", {})
+            # 阶段标签（与看板/概览单一来源）
+            stage = current_stage_label(stages)
+            # 板子容量摘要（如 "80×700W=56.00kW"）
+            unit_w = parse_panel_watt(getattr(p.device, "pv_model", "") or "")
+            capacity = format_capacity_summary(
+                getattr(p.device, "pv_num", 0),
+                unit_w,
+                getattr(p, "kw", 0),
+            )
+            status_icon = "✅" if p.progress_info.is_completed else "🔄" if p.progress_info.is_progress else "⏳"
+            tail = f"  {capacity}  ·  {stage}" if capacity else f"  ·  {stage}"
+            item.setText(0, f"{status_icon} {p.name}{tail}")
             item.setData(0, Qt.UserRole, p)
-            
+
             if p.type == "户用光伏":
                 huyong_group.addChild(item)
             else:
                 gongshang_group.addChild(item)
-        
+
         self.project_list.expandAll()
     
     def _toggle_select_all(self, checked):
@@ -323,7 +363,7 @@ class PVAllInOne(QMainWindow):
             try:
                 if self._svc.restore_backup(backup_dir):
                     self._sync_project_data()
-                    EventBus.instance().projects_list = self.projects
+                    EventBus.instance().projects_updated.emit(self.projects)
                     self.refresh_project_list()
                     show_success_message(self, "恢复成功", "数据已从备份恢复")
                 else:
@@ -408,6 +448,9 @@ class PVAllInOne(QMainWindow):
                 show_error_message(self, "删除失败", str(e))
     
     def load_project_data(self, item):
+        # N-F2：切换项目前先持久化当前项目，避免编辑后未保存即切换导致边缘丢失
+        if self.current_project is not None:
+            EventBus.instance().save_data_requested.emit()
         if not item:
             self.current_project = None
             self._tab_mgr.on_project_cleared()
@@ -441,8 +484,8 @@ class PVAllInOne(QMainWindow):
         """初始化事件总线：同步共享数据 + 连接信号。"""
         bus = EventBus.instance()
 
-        # 同步共享数据
-        bus.projects_list = self.projects
+        # 同步项目列表（通过 signal，不直接存储到 EventBus）
+        bus.projects_updated.emit(self.projects)
 
         # 数据持久化
         bus.save_data_requested.connect(self.save_data)
@@ -470,6 +513,18 @@ class PVAllInOne(QMainWindow):
         else:
             self.statusBar().showMessage(message)
 
+    def _report_load_error(self):
+        """启动后若 DB 加载失败，在状态栏持久提示，区分「真无数据」vs「加载失败」（R2-A）。
+
+        ProjectService 在 __init__ 早期构造，彼时状态栏尚未订阅 EventBus，
+        故不直接走信号，而在 UI 就绪后由本方法读取 _svc._load_error 并展示。
+        """
+        err = getattr(self._svc, "_load_error", None)
+        if err:
+            self.statusBar().showMessage(
+                f"⚠️ 项目数据加载失败，已显示为空白（详情见日志）：{err}", 0
+            )
+
     def _sync_device_from_tankan(self, silent=False):
         """从踏勘数据同步设备配置"""
         device_tab = self._tab_mgr.get_instance('device')
@@ -486,6 +541,7 @@ class PVAllInOne(QMainWindow):
 
 def main():
     """启动经典管理工具（通过 launcher 统一入口）"""
+    sys.excepthook = _global_except_hook
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     

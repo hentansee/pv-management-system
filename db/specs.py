@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 设备参数管理（pv_specs 表操作）
 """
@@ -9,6 +8,7 @@ from datetime import datetime
 from typing import Optional, List, Dict, Any
 
 from db.pool import get_connection
+from db._error import _db_error_handler
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +121,7 @@ def ensure_pv_specs_loaded():
     _ensure_standard_specs()
 
 
+@_db_error_handler(default_return=[])
 def get_pv_specs(category: str = "", brand: str = "",
                  min_power: int = 0, max_power: int = 9999,
                  keyword: str = "") -> List[Dict[str, Any]]:
@@ -137,9 +138,7 @@ def get_pv_specs(category: str = "", brand: str = "",
         conditions.append("(id LIKE ? OR brand LIKE ? OR model LIKE ?)")
         kw = f"%{keyword}%"
         params_list.extend([kw, kw, kw])
-    # 功率过滤直接写在 SQL 中，避免 Python 层全量拉取
     if min_power > 0 or max_power < 9999:
-        # params 列存储 JSON，用 json_extract 提取 power 字段
         conditions.append(
             "CAST(json_extract(params, '$.power') AS INTEGER) BETWEEN ? AND ?"
         )
@@ -148,68 +147,55 @@ def get_pv_specs(category: str = "", brand: str = "",
     if conditions:
         sql += " WHERE " + " AND ".join(conditions)
     sql += " ORDER BY brand, model"
-    try:
-        with get_connection() as conn:
-            rows = conn.execute(sql, params_list).fetchall()
-            results = []
-            for row in rows:
-                item = {'id': row['id'], 'category': row['category'],
-                        'brand': row['brand'], 'model': row['model'],
-                        **json.loads(row['params'])}
-                results.append(item)
-            return results
-    except Exception as e:
-        logger.error(f"查询设备参数失败: {e}")
-        return []
+    with get_connection() as conn:
+        rows = conn.execute(sql, params_list).fetchall()
+        results = []
+        for row in rows:
+            item = {'id': row['id'], 'category': row['category'],
+                    'brand': row['brand'], 'model': row['model'],
+                    **json.loads(row['params'])}
+            results.append(item)
+        return results
 
 
+@_db_error_handler(default_return=None)
 def get_pv_spec(spec_id: str) -> Optional[Dict[str, Any]]:
     """查询单个设备参数"""
     ensure_pv_specs_loaded()
-    try:
-        with get_connection() as conn:
-            row = conn.execute("SELECT * FROM pv_specs WHERE id = ?", (spec_id,)).fetchone()
-            if row:
-                return {'id': row['id'], 'category': row['category'],
-                        'brand': row['brand'], 'model': row['model'],
-                        **json.loads(row['params'])}
-            return None
-    except Exception as e:
-        logger.error(f"查询设备参数失败: {e}")
+    with get_connection() as conn:
+        row = conn.execute("SELECT * FROM pv_specs WHERE id = ?", (spec_id,)).fetchone()
+        if row:
+            return {'id': row['id'], 'category': row['category'],
+                    'brand': row['brand'], 'model': row['model'],
+                    **json.loads(row['params'])}
         return None
 
 
+@_db_error_handler(default_return=[])
 def get_pv_brands(category: str = "pv_module") -> List[str]:
     """获取指定类别的品牌列表"""
     ensure_pv_specs_loaded()
-    try:
-        with get_connection() as conn:
-            rows = conn.execute(
-                "SELECT DISTINCT brand FROM pv_specs WHERE category = ? ORDER BY brand",
-                (category,)
-            ).fetchall()
-            return [r['brand'] for r in rows]
-    except Exception as e:
-        logger.error(f"查询品牌列表失败: {e}")
-        return []
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT DISTINCT brand FROM pv_specs WHERE category = ? ORDER BY brand",
+            (category,)
+        ).fetchall()
+        return [r['brand'] for r in rows]
 
 
+@_db_error_handler(default_return=[])
 def get_pv_models(category: str = "pv_module", brand: str = "") -> List[Dict[str, Any]]:
     """获取指定品牌和类别的型号列表"""
     ensure_pv_specs_loaded()
-    try:
-        with get_connection() as conn:
-            if brand:
-                rows = conn.execute(
-                    "SELECT id, params FROM pv_specs WHERE category = ? AND brand = ? ORDER BY id",
-                    (category, brand)
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    "SELECT id, params FROM pv_specs WHERE category = ? ORDER BY id",
-                    (category,)
-                ).fetchall()
-            return [{'id': r['id'], **json.loads(r['params'])} for r in rows]
-    except Exception as e:
-        logger.error(f"查询型号列表失败: {e}")
-        return []
+    with get_connection() as conn:
+        if brand:
+            rows = conn.execute(
+                "SELECT id, params FROM pv_specs WHERE category = ? AND brand = ? ORDER BY id",
+                (category, brand)
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, params FROM pv_specs WHERE category = ? ORDER BY id",
+                (category,)
+            ).fetchall()
+        return [{'id': r['id'], **json.loads(r['params'])} for r in rows]

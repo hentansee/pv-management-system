@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 配置模块单元测试 — config.py
 """
@@ -30,11 +29,11 @@ class TestConfig:
         assert isinstance(STYLE_SHEET, str)
 
     def test_progress_stages(self):
-        """PROGRESS_STAGES 包含 6 个阶段"""
-        from config import PROGRESS_STAGES
-        assert len(PROGRESS_STAGES) == 6
-        assert "现场踏勘" in PROGRESS_STAGES
-        assert "并网验收" in PROGRESS_STAGES
+        """阶段已统一到看板 7 阶段（services.kanban_engine.STAGES）"""
+        from services.kanban_engine import STAGES
+        assert len(STAGES) == 7
+        assert "踏勘" in STAGES
+        assert "归档" in STAGES
 
     def test_tankan_photo_tips(self):
         """TANKAN_PHOTO_TIPS 包含踏勘拍照提示"""

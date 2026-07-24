@@ -71,6 +71,11 @@ def temp_db(tmp_path):
     _pool_module._conn = None
     _pool_module._db_initialized = False
 
+    # 同步清空会话级缓存（如 @cache 的 ProjectService.get_project_cost_data），
+    # 避免上一测试以同名项目缓存的结果污染本测试的临时库
+    from cache_manager import CacheManager
+    CacheManager().clear()
+
     from db.pool import init_database
     init_database()
 

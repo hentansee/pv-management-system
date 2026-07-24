@@ -12,7 +12,7 @@ import pytest
 from services.inventory_service import InventoryService
 from db import add_material as _add_material, get_material
 from db import get_materials_stats
-from db import add_inventory_stock, reduce_inventory_stock
+from db import add_material_stock, reduce_material_stock
 from db import add_project_material_with_stockout
 from db import get_project_materials_detail
 

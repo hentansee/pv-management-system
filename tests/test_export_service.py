@@ -293,6 +293,7 @@ class TestExportHandlers:
         expected = {
             'full_report', 'pdf_report', 'zip_archive',
             'profit_report', 'projects_excel', 'statistics_report',
+            'grid_docs',
         }
         assert set(EXPORT_HANDLERS.keys()) == expected
 

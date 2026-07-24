@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Phase 1.2: os.system → subprocess.run / shutil 替换测试
 pv_designer 已剥离为独立项目，此模块全部标记为跳过

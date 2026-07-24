@@ -7,6 +7,8 @@ PROJECT_ROOT = os.path.dirname(_PROJECT_DIR)
 ROOT_PATH = os.path.join(PROJECT_ROOT, "光伏项目库")
 DATA_FILE = "projects.json"
 BACKUP_PATH = os.path.join(PROJECT_ROOT, "备份")
+DB_NAME = "pv_data.db"
+INVENTORY_DB_NAME = "inventory.db"
 
 
 def get_style_sheet():
@@ -26,7 +28,9 @@ STYLE_SHEET = get_style_sheet()
 # 暗色主题已移除（不需要）
 
 
-PROGRESS_STAGES = ["现场踏勘", "备案", "电网接入", "设计", "施工", "并网验收"]
+# 项目阶段已统一到看板 7 阶段（services/kanban_engine.STAGES），
+# 此处不再单独定义，避免双来源漂移。project_tab 直接
+# `from services.kanban_engine import STAGES`，与看板/概览共用单一事实来源。
 
 
 TANKAN_PHOTO_TIPS = """

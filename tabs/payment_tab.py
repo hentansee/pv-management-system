@@ -66,19 +66,16 @@ class PaymentTab(
 
     # ── 跨 Tab 公共方法 ──────────────────────────────────────────────
 
-    def set_project(self, project):
-        self.project = project
-        self.load_data()
-
     def load_data(self):
         self.load_payment_data()
         self.load_inter_payment_data()
         self.load_misc_payment_data()
 
     def save_data(self):
-        self.save_payment_info()
-        self.save_inter_payment_info()
-        self.save_misc_payment_info()
+        # Tab 切换/项目切换等自动保存路径应静默，不弹成功提示
+        self.save_payment_info(silent=True)
+        self.save_inter_payment_info(silent=True)
+        self.save_misc_payment_info(silent=True)
 
     def _save_data(self):
         EventBus.instance().save_data_requested.emit()

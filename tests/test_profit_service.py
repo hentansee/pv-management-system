@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 收益测算服务测试 — test_profit_service.py
 

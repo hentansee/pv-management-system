@@ -11,6 +11,9 @@
 
   # 连接信号
   bus.save_data_requested.connect(self.save_data)
+
+Tab 如需项目列表数据：
+  bus.projects_updated.connect(self._on_projects_updated)
 """
 
 from PySide6.QtCore import QObject, Signal
@@ -40,7 +43,7 @@ class EventBus(QObject):
     # ── 缓存信号 ──
     cache_clear_requested = Signal()
 
-    # ── 项目列表变更信号（替代 projects_list 直接属性） ──
+    # ── 项目列表变更信号 ──
     projects_updated = Signal(list)
 
     # ── 单例管理 ──
@@ -55,18 +58,6 @@ class EventBus(QObject):
         if not hasattr(self, '_initialized'):
             super().__init__()
             self._initialized = True
-            # 项目列表（内部存储，通过 property 访问）
-            self._projects_list: list = []
-
-    @property
-    def projects_list(self) -> list:
-        """项目列表引用（用于 Tab 填充下拉框，不承载状态管理）"""
-        return self._projects_list
-
-    @projects_list.setter
-    def projects_list(self, value: list):
-        self._projects_list = value
-        self.projects_updated.emit(value)
 
     @classmethod
     def instance(cls):

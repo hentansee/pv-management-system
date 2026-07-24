@@ -8,56 +8,17 @@ LOG_LEVEL = logging.INFO
 LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 LOG_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 
-class Logger:
-    """统一日志记录器"""
-    
-    _instance = None
-    
-    def __new__(cls, name: str = "pv_system"):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._init_logger(name)
-        return cls._instance
-    
-    def _init_logger(self, name: str):
-        self.logger = logging.getLogger(name)
-        self.logger.setLevel(LOG_LEVEL)
-        
-        if self.logger.handlers:
-            return
-        
-        os.makedirs("logs", exist_ok=True)
-        
-        file_handler = logging.FileHandler(
-            f"logs/pv_system_{datetime.now().strftime('%Y%m%d')}.log",
-            encoding="utf-8"
-        )
-        file_handler.setLevel(LOG_LEVEL)
-        file_formatter = logging.Formatter(LOG_FORMAT, LOG_DATE_FORMAT)
-        file_handler.setFormatter(file_formatter)
-        
-        console_handler = logging.StreamHandler(sys.stdout)
-        console_handler.setLevel(logging.WARNING)
-        console_formatter = logging.Formatter("%(levelname)s - %(message)s")
-        console_handler.setFormatter(console_formatter)
-        
-        self.logger.addHandler(file_handler)
-        self.logger.addHandler(console_handler)
-    
-    def debug(self, message: str, *args, **kwargs):
-        self.logger.debug(message, *args, **kwargs)
-    
-    def info(self, message: str, *args, **kwargs):
-        self.logger.info(message, *args, **kwargs)
-    
-    def warning(self, message: str, *args, **kwargs):
-        self.logger.warning(message, *args, **kwargs)
-    
-    def error(self, message: str, *args, **kwargs):
-        self.logger.error(message, *args, **kwargs)
-    
-    def critical(self, message: str, *args, **kwargs):
-        self.logger.critical(message, *args, **kwargs)
+def Logger(name: str = "pv_system") -> "logging.Logger":
+    """统一日志记录器工厂。
+
+    返回按 *name* 缓存的标准 ``logging.Logger``（标准库单例语义）。
+    不同 *name* 返回不同 logger，*name* 参数始终生效——修复旧版
+    ``Logger`` 单例静默忽略首个调用之后的 *name* 的 bug。
+
+    ``Logger()``（无参）等价于 ``logging.getLogger("pv_system")``，
+    与历史行为一致；handler 由 :func:`setup_logging` 统一挂载。
+    """
+    return logging.getLogger(name)
 
 
 def log_exception(func=None, *, default_return=None, suppress=False):
@@ -94,8 +55,32 @@ def log_exception(func=None, *, default_return=None, suppress=False):
 
 
 def setup_logging():
-    """初始化日志系统"""
-    Logger()
+    """初始化日志系统：为 pv_system 根 logger 挂载文件 + 控制台 handler（幂等）。
+
+    原先 handler 在 Logger 单例首次实例化时挂载；改为工厂函数后，handler
+    的挂载收口到此处（应用启动时由 launcher 调用一次），职责更清晰。
+    """
+    logger = logging.getLogger("pv_system")
+    logger.setLevel(LOG_LEVEL)
+
+    if logger.handlers:
+        return
+
+    os.makedirs("logs", exist_ok=True)
+
+    file_handler = logging.FileHandler(
+        f"logs/pv_system_{datetime.now().strftime('%Y%m%d')}.log",
+        encoding="utf-8"
+    )
+    file_handler.setLevel(LOG_LEVEL)
+    file_handler.setFormatter(logging.Formatter(LOG_FORMAT, LOG_DATE_FORMAT))
+
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setLevel(logging.WARNING)
+    console_handler.setFormatter(logging.Formatter("%(levelname)s - %(message)s"))
+
+    logger.addHandler(file_handler)
+    logger.addHandler(console_handler)
 
 
 def log_operation(operation: str, details: Optional[str] = None):

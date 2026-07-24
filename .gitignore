@@ -30,6 +30,9 @@ logs/
 
 # Test artifacts
 tests/*.png
+.coverage
+htmlcov/
+.pytest_cache/
 
 # === 开源安全：生产数据（绝对不能提交） ===
 pv_data.db

@@ -1,12 +1,15 @@
 """测试 PaymentBatchHelper — 通用付款批次操作。
 
-Phase 2.5: 新增的 Helper，消除工程/居间付款的 CRUD 重复。
+v2: 读写从 project.payments → project_payments 独立表。
 """
 
 from __future__ import annotations
 
 import pytest
 from unittest.mock import MagicMock, patch
+
+
+_PATCH_TARGET = "tabs.payment.payment_batch_helper"
 
 
 @pytest.fixture
@@ -17,7 +20,6 @@ def helper():
     parent = MagicMock()
     parent.project = MagicMock()
     parent.project.name = "测试项目"
-    setattr(parent.project, 'payments', [])
     parent._save_data = MagicMock()
 
     table = MagicMock()
@@ -32,7 +34,7 @@ def helper():
 
     return PaymentBatchHelper(
         parent=parent,
-        records_key="payments",
+        payment_type="engineering",
         table_widget=table,
         get_total=get_total,
         summary_labels=labels,
@@ -45,18 +47,21 @@ class TestPaymentBatchHelperInit:
     """PaymentBatchHelper 初始化与属性检查。"""
 
     def test_init_sets_attributes(self, helper):
-        assert helper.records_key == "payments"
+        assert helper.payment_type == "engineering"
         assert helper.get_total() == 10000.0
         assert helper.dialog_cls is not None
 
-    def test_get_records_empty_init(self, helper):
-        """项目无记录时返回空列表并自动初始化。"""
+    @patch(f"{_PATCH_TARGET}.get_payments", return_value=[])
+    def test_get_records_empty_init(self, mock_get, helper):
+        """项目无记录时返回空列表。"""
         records = helper._get_records()
         assert records == []
 
-    def test_get_records_with_data(self, helper):
+    @patch(f"{_PATCH_TARGET}.get_payments", return_value=[
+        {"id": 1, "batch_name": "第一期", "ratio": 50.0, "paid_amount": 5000.0},
+    ])
+    def test_get_records_with_data(self, mock_get, helper):
         """项目有记录时正常返回。"""
-        helper.parent.project.payments = [{"batch_name": "第一期", "ratio": 50}]
         records = helper._get_records()
         assert len(records) == 1
         assert records[0]["batch_name"] == "第一期"
@@ -71,12 +76,12 @@ class TestPaymentBatchHelperRefresh:
         helper.refresh_table()
         helper.table.setRowCount.assert_called_with(0)
 
-    def test_refresh_table_with_data(self, helper):
+    @patch(f"{_PATCH_TARGET}.get_payments", return_value=[
+        {"id": 1, "batch_name": "第一期", "ratio": 30.0, "paid_amount": 1000.0},
+        {"id": 2, "batch_name": "第二期", "ratio": 70.0, "paid_amount": 0},
+    ])
+    def test_refresh_table_with_data(self, mock_get, helper):
         """有批次数据时刷新表格行数正确。"""
-        helper.parent.project.payments = [
-            {"batch_name": "第一期", "ratio": 30.0, "paid_amount": 1000.0},
-            {"batch_name": "第二期", "ratio": 70.0, "paid_amount": 0},
-        ]
         helper.refresh_table()
         helper.table.setRowCount.assert_called_with(2)
 
@@ -84,9 +89,11 @@ class TestPaymentBatchHelperRefresh:
 class TestPaymentBatchHelperSave:
     """数据保存与同步。"""
 
-    def test_save_calls_parent(self, helper):
-        """_save 委托父类的 _save_data。"""
+    @patch(f"{_PATCH_TARGET}.save_payments_batch", return_value=True)
+    def test_save_calls_parent(self, mock_save, helper):
+        """_save 调用 DB save_payments_batch + 父类 _save_data。"""
         helper._save()
+        mock_save.assert_called_once()
         helper.parent._save_data.assert_called_once()
 
 
@@ -94,18 +101,18 @@ class TestPaymentBatchHelperNoProject:
     """没有项目时的安全操作。"""
 
     def test_add_no_project(self, helper):
-        with patch('tabs.payment.payment_batch_helper.show_warning_message'):
+        with patch(f'{_PATCH_TARGET}.show_warning_message'):
             helper.parent.project = None
             helper.add_record()
             helper.dialog_cls.assert_not_called()
 
     def test_edit_no_project(self, helper):
-        with patch('tabs.payment.payment_batch_helper.show_warning_message'):
+        with patch(f'{_PATCH_TARGET}.show_warning_message'):
             helper.parent.project = None
             helper.edit_record()
             helper.dialog_cls.assert_not_called()
 
     def test_delete_no_project(self, helper):
-        with patch('tabs.payment.payment_batch_helper.show_warning_message'):
+        with patch(f'{_PATCH_TARGET}.show_warning_message'):
             helper.parent.project = None
             helper.delete_record()

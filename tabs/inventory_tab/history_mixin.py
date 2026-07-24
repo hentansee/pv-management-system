@@ -12,6 +12,9 @@ from utils import show_error_message
 
 logger = logging.getLogger(__name__)
 
+# 数据层流水类型（英文标准值）→ 中文显示；单一来源在 db/stock_transactions
+from db import STOCK_TYPE_DISPLAY as _TYPE_DISPLAY
+
 
 class HistoryMixin:
     """库存变动历史记录查询的 Mixin。
@@ -39,22 +42,11 @@ class HistoryMixin:
     def _load_history_local(self):
         self.inv_table_hist.setRowCount(0)
         try:
-            from db import get_connection
+            from db import get_transactions
             mat_code = self.inv_cb_material.currentData()
             date_start = self.inv_date_start.date().toString("yyyy-MM-dd")
             date_end = self.inv_date_end.date().toString("yyyy-MM-dd")
-
-            query = ("SELECT time, material_code as code, type, qty, operator, "
-                     "project_id, remark, unit_price FROM stock_transactions "
-                     "WHERE time >= ? AND time <= ?")
-            params = [date_start, date_end]
-
-            if mat_code:
-                query += " AND material_code = ?"
-                params.append(mat_code)
-
-            with get_connection() as conn:
-                rows = conn.execute(query, params).fetchall()
+            rows = get_transactions(date_start, date_end, mat_code or "")
 
             self.inv_table_hist.setColumnCount(8)
             self.inv_table_hist.setHorizontalHeaderLabels(
@@ -64,7 +56,8 @@ class HistoryMixin:
             self.inv_table_hist.setRowCount(len(rows))
             for row_idx, r in enumerate(rows):
                 items = [
-                    r["time"], r["code"], r["type"], str(r["qty"]),
+                    r["time"], r["code"],
+                    _TYPE_DISPLAY.get(r["type"], r["type"]), str(r["qty"]),
                     f"¥{float(r['unit_price'] or 0):.2f}",
                     r["operator"] or "", r["project_id"] or "", r["remark"] or "",
                 ]

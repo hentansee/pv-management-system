@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 安全删除工具模块 - 提供高风险删除操作的统一安全机制
 
@@ -94,6 +93,22 @@ def is_safe_path(path: Union[str, Path], project_root: Optional[Union[str, Path]
     return True
 
 
+def build_recycle_command(path: str) -> List[str]:
+    """构造 Windows 回收站删除命令（PowerShell）。
+
+    路径作为单独命令行参数传入（绑定 ``$args[0]``），绝不拼接进脚本字符串，
+    杜绝文件名中的单引号/特殊字符造成命令注入（RCE）。
+    """
+    ps_script = (
+        "$path = $args[0];"
+        "$shell = New-Object -ComObject Shell.Application;"
+        "$item = $shell.Namespace(0).ParseName($path);"
+        "if ($item) { $item.InvokeVerb('delete'); Write-Output 'OK' }"
+        " else { Write-Output 'FAIL: not found' }"
+    )
+    return ["powershell", "-NoProfile", "-Command", ps_script, path]
+
+
 def safe_delete(path: Union[str, Path], project_root: Optional[Union[str, Path]] = None) -> bool:
     """
     安全删除文件或目录（优先移至回收站）。
@@ -127,26 +142,14 @@ def safe_delete(path: Union[str, Path], project_root: Optional[Union[str, Path]]
     except Exception as e:
         logger.debug(f"[安全删除] send2trash 失败: {e}，回退到 PowerShell Move-Item")
 
-    # 回退方案：Windows 使用 PowerShell Move-Item 移至回收站
+    # 回退方案：Windows 使用 PowerShell Shell.Application 模拟回收站操作
     try:
         if sys.platform == "win32":
             import subprocess
-            # 使用 PowerShell 的 Move-Item 并不是回收站操作，
-            # 这里用 COM 对象 Shell.Application 来模拟回收站操作
-            ps_script = f'''
-$path = '{str(path_obj).replace("'", "''")}'
-$shell = New-Object -ComObject Shell.Application
-$item = $shell.Namespace(0).ParseName($path)
-if ($item) {{
-    $item.InvokeVerb("delete")
-    Write-Output "OK"
-}} else {{
-    Write-Output "FAIL: not found"
-}}
-'''
+            # 路径作为单独命令行参数传入，绝不拼接进脚本字符串（防 RCE）
             result = subprocess.run(
-                ["powershell", "-NoProfile", "-Command", ps_script],
-                capture_output=True, text=True, timeout=30
+                build_recycle_command(str(path_obj)),
+                capture_output=True, text=True, timeout=30,
             )
             if "OK" in result.stdout:
                 logger.info(f"[安全删除] 已通过 Shell 移至回收站: {path_obj}")

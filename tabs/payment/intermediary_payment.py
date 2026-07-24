@@ -10,8 +10,9 @@ import os
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QScrollArea, QFrame, QFormLayout,
     QDoubleSpinBox, QGroupBox, QLabel, QPushButton, QComboBox, QSpinBox,
-    QTableWidget, QTableWidgetItem, QProgressBar, QHeaderView, QAbstractItemView,
+    QTableWidget, QHeaderView, QAbstractItemView,
     QDialog, QFileDialog, QLineEdit,
+    QProgressBar,
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
@@ -34,6 +35,15 @@ class IntermediaryPaymentMixin:
     - ``self._save_data()`` — 触发持久化保存
     """
 
+    def _assert_host_contract(self):
+        """运行时检查宿主是否满足 Mixin 契约。"""
+        assert hasattr(self, 'project'), (
+            f"{type(self).__name__} 宿主必须提供 project 属性"
+        )
+        assert hasattr(self, '_save_data'), (
+            f"{type(self).__name__} 宿主必须提供 _save_data() 方法"
+        )
+
     # ── UI 构建 ──────────────────────────────────────────────────────
     def _build_intermediary_payment_tab(self):
         root_w = QWidget()
@@ -46,15 +56,28 @@ class IntermediaryPaymentMixin:
         scroll.setWidget(outer)
         root_vbox.addWidget(scroll)
 
-        outer_layout = QVBoxLayout(outer)
-        outer_layout.setContentsMargins(12, 12, 12, 12)
-        outer_layout.setSpacing(10)
+        self._inter_outer_layout = QVBoxLayout(outer)
+        self._inter_outer_layout.setContentsMargins(12, 12, 12, 12)
+        self._inter_outer_layout.setSpacing(10)
 
-        # ── 居间人信息 ──
-        gb_base = QGroupBox("居间人信息")
-        fl_base = QFormLayout(gb_base)
-        fl_base.setSpacing(8)
+        self._create_inter_widgets()
+        self._inter_outer_layout.addWidget(self._build_inter_base_group())
+        self._inter_outer_layout.addWidget(self._build_inter_calc_group())
+        self._inter_outer_layout.addWidget(self._build_inter_table_group())
+        self._inter_outer_layout.addWidget(self._build_inter_summary_group())
+        self._inter_outer_layout.addLayout(self._build_inter_export_row())
 
+        self._init_inter_batch_helper()
+        self._connect_inter_signals()
+
+        # 初始状态：显示按W计费
+        self._on_inter_mode_changed("按W计费")
+
+        return root_w
+
+    def _create_inter_widgets(self):
+        """创建居间人付款所有控件。"""
+        # 居间人信息
         self.inter_name = QLineEdit()
         self.inter_name.setPlaceholderText("居间人姓名")
         self.inter_phone = QLineEdit()
@@ -66,24 +89,11 @@ class IntermediaryPaymentMixin:
         self.inter_bank_no = QLineEdit()
         self.inter_bank_no.setPlaceholderText("银行账号")
 
-        fl_base.addRow("居间人姓名", self.inter_name)
-        fl_base.addRow("联系电话", self.inter_phone)
-        fl_base.addRow("身份证号", self.inter_idcard)
-        fl_base.addRow("开户行", self.inter_bank)
-        fl_base.addRow("银行账号", self.inter_bank_no)
-
-        # ── 居间费计算 ──
-        gb_calc = QGroupBox("居间费计算")
-        fl_calc = QFormLayout(gb_calc)
-        fl_calc.setSpacing(8)
-
-        # 计费方式选择
+        # 计费模式
         self.inter_fee_mode = QComboBox()
         self.inter_fee_mode.addItems(["按W计费", "按块计费"])
-        self.inter_fee_mode.currentTextChanged.connect(self._on_inter_mode_changed)
-        fl_calc.addRow("计费方式", self.inter_fee_mode)
 
-        # 按W计费：单价(元/W) × 容量(kW) × 1000
+        # 按W计费
         self.inter_unit_price = QDoubleSpinBox()
         self.inter_unit_price.setRange(0, 999)
         self.inter_unit_price.setDecimals(2)
@@ -98,7 +108,7 @@ class IntermediaryPaymentMixin:
         self.inter_capacity.setValue(0)
         self.inter_capacity.setSuffix(" kW")
 
-        # 按块计费：单价(元/块) × 板数
+        # 按块计费
         self.inter_panel_price = QDoubleSpinBox()
         self.inter_panel_price.setRange(0, 9999)
         self.inter_panel_price.setDecimals(2)
@@ -112,7 +122,6 @@ class IntermediaryPaymentMixin:
         self.inter_panel_count.setValue(0)
         self.inter_panel_count.setSuffix(" 块")
 
-        # 默认隐藏按块计费字段，显示按W计费字段
         self.inter_panel_price_widget = QWidget()
         self.inter_panel_price_layout = QFormLayout(self.inter_panel_price_widget)
         self.inter_panel_price_layout.setContentsMargins(0, 0, 0, 0)
@@ -123,11 +132,6 @@ class IntermediaryPaymentMixin:
         self.inter_panel_count_layout.setContentsMargins(0, 0, 0, 0)
         self.inter_panel_count_layout.addRow("光伏板数量（块）", self.inter_panel_count)
 
-        fl_calc.addRow("居间费单价（元/W）", self.inter_unit_price)
-        fl_calc.addRow("项目容量（kW）", self.inter_capacity)
-        fl_calc.addRow(self.inter_panel_price_widget)
-        fl_calc.addRow(self.inter_panel_count_widget)
-
         self.inter_total_label = QLabel("居间费总额：0.00 元")
         self.inter_total_label.setStyleSheet("""
             font-size: 16px; font-weight: bold; color: #7c3aed;
@@ -137,12 +141,7 @@ class IntermediaryPaymentMixin:
             min-height: 24px;
         """)
 
-        fl_calc.addRow("💰 居间费总额", self.inter_total_label)
-
-        # ── 居间费付款批次明细 ──
-        gb_table = QGroupBox("居间费付款批次明细")
-        table_layout = QVBoxLayout(gb_table)
-
+        # 表格与按钮
         self.inter_payment_table = QTableWidget()
         self.inter_payment_table.setColumnCount(8)
         self.inter_payment_table.setHorizontalHeaderLabels([
@@ -157,23 +156,13 @@ class IntermediaryPaymentMixin:
         self.inter_payment_table.setAlternatingRowColors(True)
         self.inter_payment_table.setMinimumHeight(180)
 
-        btn_row1 = QHBoxLayout()
         self.btn_inter_add_pay = QPushButton("➕ 新增批次")
         self.btn_inter_edit_pay = QPushButton("✏️ 编辑批次")
         self.btn_inter_del_pay = QPushButton("🗑️ 删除批次", objectName="danger")
         self.btn_inter_save_pay = QPushButton("💾 保存付款信息")
-        btn_row1.addWidget(self.btn_inter_add_pay)
-        btn_row1.addWidget(self.btn_inter_edit_pay)
-        btn_row1.addWidget(self.btn_inter_del_pay)
-        btn_row1.addStretch()
-        btn_row1.addWidget(self.btn_inter_save_pay)
-        table_layout.addWidget(self.inter_payment_table)
-        table_layout.addLayout(btn_row1)
+        self.btn_inter_export_pay = QPushButton("📊 导出居间费明细 Excel")
 
-        # ── 居间费付款汇总 ──
-        gb_summary = QGroupBox("居间费付款汇总")
-        sum_layout = QHBoxLayout(gb_summary)
-
+        # 汇总
         self.inter_sum_total = QLabel("居间费总额：\n0.00 元")
         self.inter_sum_paid = QLabel("已付总计：\n0.00 元")
         self.inter_sum_remain = QLabel("待付总计：\n0.00 元")
@@ -182,6 +171,48 @@ class IntermediaryPaymentMixin:
         self.inter_sum_progress.setValue(0)
         self.inter_sum_progress.setFormat("已付 %p%")
         self.inter_sum_progress.setFixedHeight(24)
+
+    def _build_inter_base_group(self) -> QGroupBox:
+        gb = QGroupBox("居间人信息")
+        fl = QFormLayout(gb)
+        fl.setSpacing(8)
+        fl.addRow("居间人姓名", self.inter_name)
+        fl.addRow("联系电话", self.inter_phone)
+        fl.addRow("身份证号", self.inter_idcard)
+        fl.addRow("开户行", self.inter_bank)
+        fl.addRow("银行账号", self.inter_bank_no)
+        return gb
+
+    def _build_inter_calc_group(self) -> QGroupBox:
+        gb = QGroupBox("居间费计算")
+        fl = QFormLayout(gb)
+        fl.setSpacing(8)
+        fl.addRow("计费方式", self.inter_fee_mode)
+        fl.addRow("居间费单价（元/W）", self.inter_unit_price)
+        fl.addRow("项目容量（kW）", self.inter_capacity)
+        fl.addRow(self.inter_panel_price_widget)
+        fl.addRow(self.inter_panel_count_widget)
+        fl.addRow("💰 居间费总额", self.inter_total_label)
+        return gb
+
+    def _build_inter_table_group(self) -> QGroupBox:
+        gb = QGroupBox("居间费付款批次明细")
+        layout = QVBoxLayout(gb)
+
+        btn_row = QHBoxLayout()
+        btn_row.addWidget(self.btn_inter_add_pay)
+        btn_row.addWidget(self.btn_inter_edit_pay)
+        btn_row.addWidget(self.btn_inter_del_pay)
+        btn_row.addStretch()
+        btn_row.addWidget(self.btn_inter_save_pay)
+
+        layout.addWidget(self.inter_payment_table)
+        layout.addLayout(btn_row)
+        return gb
+
+    def _build_inter_summary_group(self) -> QGroupBox:
+        gb = QGroupBox("居间费付款汇总")
+        sum_layout = QHBoxLayout(gb)
 
         for lbl in [self.inter_sum_total, self.inter_sum_paid, self.inter_sum_remain]:
             lbl.setAlignment(Qt.AlignCenter)
@@ -193,22 +224,19 @@ class IntermediaryPaymentMixin:
         sum_col.addWidget(QLabel("付款进度"))
         sum_col.addWidget(self.inter_sum_progress)
         sum_layout.addLayout(sum_col)
+        return gb
 
-        btn_row2 = QHBoxLayout()
-        self.btn_inter_export_pay = QPushButton("📊 导出居间费明细 Excel")
-        btn_row2.addStretch()
-        btn_row2.addWidget(self.btn_inter_export_pay)
+    def _build_inter_export_row(self) -> QHBoxLayout:
+        row = QHBoxLayout()
+        row.addStretch()
+        row.addWidget(self.btn_inter_export_pay)
+        return row
 
-        outer_layout.addWidget(gb_base)
-        outer_layout.addWidget(gb_calc)
-        outer_layout.addWidget(gb_table)
-        outer_layout.addWidget(gb_summary)
-        outer_layout.addLayout(btn_row2)
-
-        # ── 初始化 PaymentBatchHelper（所有 widget 创建完毕后再初始化） ──
+    def _init_inter_batch_helper(self):
+        """初始化 PaymentBatchHelper（所有 widget 创建完毕后再初始化）"""
         self._inter_batch = PaymentBatchHelper(
             parent=self,
-            records_key="inter_payments",
+            payment_type="intermediary",
             table_widget=self.inter_payment_table,
             get_total=self._get_inter_total,
             summary_labels={
@@ -220,10 +248,9 @@ class IntermediaryPaymentMixin:
             dialog_cls=IntermediaryPaymentDialog,
         )
 
-        # 初始状态：显示按W计费
-        self._on_inter_mode_changed("按W计费")
-
-        # 信号连接
+    def _connect_inter_signals(self):
+        """连接居间人付款控件信号。"""
+        self.inter_fee_mode.currentTextChanged.connect(self._on_inter_mode_changed)
         self.inter_unit_price.valueChanged.connect(self._calc_inter_total)
         self.inter_capacity.valueChanged.connect(self._calc_inter_total)
         self.inter_panel_price.valueChanged.connect(self._calc_inter_total)
@@ -233,8 +260,6 @@ class IntermediaryPaymentMixin:
         self.btn_inter_del_pay.clicked.connect(self._inter_batch.delete_record)
         self.btn_inter_save_pay.clicked.connect(self.save_inter_payment_info)
         self.btn_inter_export_pay.clicked.connect(self.export_inter_payment_excel)
-
-        return root_w
 
     # ── 计费模式切换 ────────────────────────────────────────────────
     def _on_inter_mode_changed(self, mode):
@@ -261,6 +286,7 @@ class IntermediaryPaymentMixin:
 
     # ── 数据加载与保存 ──────────────────────────────────────────────
     def load_inter_payment_data(self):
+        self._assert_host_contract()
         if not self.project:
             return
         p = self.project
@@ -286,7 +312,8 @@ class IntermediaryPaymentMixin:
         self._calc_inter_total()
         self._inter_batch.refresh_table()
 
-    def save_inter_payment_info(self):
+    def save_inter_payment_info(self, silent=False):
+        self._assert_host_contract()
         if not self.project:
             show_warning_message(self, "选择项目", "请先选择项目！")
             return
@@ -303,10 +330,9 @@ class IntermediaryPaymentMixin:
             "panel_price": self.inter_panel_price.value(),
             "panel_count": self.inter_panel_count.value(),
         }
-        if not hasattr(p, 'inter_payments'):
-            p.inter_payments = []
         self._save_data()
-        show_success_message(self, "保存成功", "居间人付款信息已保存！")
+        if not silent:
+            show_success_message(self, "保存成功", "居间人付款信息已保存！")
 
     # ── Excel 导出 ──────────────────────────────────────────────────
     def export_inter_payment_excel(self):
@@ -322,7 +348,8 @@ class IntermediaryPaymentMixin:
         proj_name = p.name
         fee_mode = inter_info.get("fee_mode", "按W计费")
         total = self._get_inter_total()
-        records = getattr(p, 'inter_payments', [])
+        from db import get_payments as _get_pay
+        records = _get_pay(p.name, "intermediary")
 
         path, _ = QFileDialog.getSaveFileName(
             self, "保存居间费明细",
@@ -333,127 +360,70 @@ class IntermediaryPaymentMixin:
             return
 
         try:
+            from tabs.payment.payment_excel_helper import (
+                write_payment_sheet, PaymentSheetSpec,
+                InfoRowSpec, InfoLabel, TotalSpec, SignatureSpec, SigCell,
+            )
             import openpyxl
-            from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
             wb = openpyxl.Workbook()
             ws = wb.active
-            ws.title = "居间费明细"
 
-            hf = make_header_fill("E9D5FF")
-            tf = make_title_fill("7C3AED")
-            thin = Side(style="thin", color="000000")
-            border_all = Border(left=thin, right=thin, top=thin, bottom=thin)
-
-            # 标题行
-            ws.merge_cells("A1:I1")
-            c = ws["A1"]
-            c.value = "光伏项目居间费支付明细表"
-            c.font = FONT_TITLE
-            c.fill = tf
-            c.alignment = ALIGN_CENTER
-            ws.row_dimensions[1].height = 40
-
-            info_row = 3
-            ws.merge_cells(f"A{info_row}:B{info_row}")
-            ws.cell(row=info_row, column=1, value="项目名称：").font = FONT_BOLD
-            ws.cell(row=info_row, column=1).alignment = Alignment(horizontal="right", vertical="center")
-            ws.merge_cells(f"C{info_row}:D{info_row}")
-            ws.cell(row=info_row, column=3, value=proj_name).alignment = ALIGN_LEFT
-
-            ws.cell(row=info_row, column=5, value="居间人姓名：").font = FONT_BOLD
-            ws.cell(row=info_row, column=5).alignment = Alignment(horizontal="right", vertical="center")
-            ws.merge_cells(f"F{info_row}:G{info_row}")
-            ws.cell(row=info_row, column=6, value=inter_info.get("name", "")).alignment = ALIGN_LEFT
-
-            ws.cell(row=info_row, column=8, value="居间费总额：").font = FONT_BOLD
-            ws.cell(row=info_row, column=8).alignment = Alignment(horizontal="right", vertical="center")
-            ws.cell(row=info_row, column=9, value=f"{total:,.2f} 元 ({fee_mode})").font = FONT_BOLD
-            ws.cell(row=info_row, column=9).alignment = ALIGN_LEFT
-
-            ws.row_dimensions[4].height = 8
-
-            # 表头
-            headers = ["序号", "付款批次", "支付比例(%)", "应付款金额(元)", "实际付款金额(元)",
-                       "付款日期", "备注", "剩余待付金额(元)", "付款状态"]
-            for i, h in enumerate(headers, 1):
-                c = ws.cell(row=5, column=i, value=h)
-                c.font = FONT_BOLD
-                c.fill = hf
-                c.alignment = ALIGN_CENTER
-                c.border = border_all
-            ws.row_dimensions[5].height = 28
-
-            # 数据行
-            for row_idx, rec in enumerate(records, start=6):
+            paid_sum = 0
+            data_rows = []
+            for idx, rec in enumerate(records, 1):
                 ratio = rec.get("ratio", 0)
                 due = total * ratio / 100
                 paid = rec.get("paid_amount", 0) or 0
                 remain = due - paid
+                paid_sum += paid
                 status = "已付清" if paid >= due and due > 0 else ("未付" if paid == 0 else "部分付")
-
-                row_data = [
-                    row_idx - 5, rec.get("batch_name", ""), ratio, due, paid,
+                data_rows.append([
+                    idx, rec.get("batch_name", ""), ratio, due, paid,
                     rec.get("pay_date", ""), rec.get("remark", ""), remain, status,
-                ]
-                for col_idx, val in enumerate(row_data, start=1):
-                    c = ws.cell(row=row_idx, column=col_idx, value=val)
-                    c.font = FONT_NORMAL
-                    c.alignment = ALIGN_CENTER
-                    c.border = border_all
-                    if col_idx in [4, 5, 8]:
-                        c.number_format = '#,##0.00'
-
-            # 合计行
-            total_row = len(records) + 6
-            ws.merge_cells(f"A{total_row}:B{total_row}")
-            c = ws.cell(row=total_row, column=1, value="合计")
-            c.font = FONT_BOLD
-            c.fill = hf
-            c.alignment = ALIGN_CENTER
-            c.border = border_all
-
-            paid_sum = sum(r.get("paid_amount", 0) or 0 for r in records)
+                ])
             remain_sum = total - paid_sum
 
-            ws.cell(row=total_row, column=5, value=paid_sum).font = FONT_BOLD
-            ws.cell(row=total_row, column=5).alignment = ALIGN_CENTER
-            ws.cell(row=total_row, column=5).border = border_all
-            ws.cell(row=total_row, column=5).number_format = '#,##0.00'
-
-            ws.cell(row=total_row, column=8, value=remain_sum).font = FONT_BOLD
-            ws.cell(row=total_row, column=8).alignment = ALIGN_CENTER
-            ws.cell(row=total_row, column=8).border = border_all
-            ws.cell(row=total_row, column=8).number_format = '#,##0.00'
-
-            for col in [3, 4, 6, 7, 9]:
-                ws.cell(row=total_row, column=col).border = border_all
-                ws.cell(row=total_row, column=col).fill = hf
-
-            # 签字区
-            sign_row = total_row + 2
-            ws.row_dimensions[sign_row].height = 36
-
-            ws.merge_cells(f"A{sign_row}:C{sign_row}")
-            c_sign_l = ws[f"A{sign_row}"]
-            inter_name_val = inter_info.get("name", "")
-            c_sign_l.value = f"居间人签字：{inter_name_val}"
-            c_sign_l.font = FONT_BOLD
-            c_sign_l.alignment = Alignment(horizontal="left", vertical="bottom")
-            c_sign_l.border = Border(left=thin, right=thin, top=thin, bottom=thin)
-
-            ws.merge_cells(f"G{sign_row}:I{sign_row}")
-            c_sign_r = ws[f"G{sign_row}"]
-            c_sign_r.value = "项目经理签字："
-            c_sign_r.font = FONT_BOLD
-            c_sign_r.alignment = Alignment(horizontal="left", vertical="bottom")
-            c_sign_r.border = Border(left=thin, right=thin, top=thin, bottom=thin)
-
-            col_widths = {'A': 10, 'B': 20, 'C': 20, 'D': 25, 'E': 25,
-                          'F': 20, 'G': 25, 'H': 25, 'I': 15}
-            for col_letter, w in col_widths.items():
-                ws.column_dimensions[col_letter].width = w
-
+            spec = PaymentSheetSpec(
+                sheet_name="居间费明细",
+                title_text="光伏项目居间费支付明细表",
+                title_fill="7C3AED",
+                header_fill="E9D5FF",
+                title_cols=9,
+                title_height=40,
+                header_row=5,
+                info=InfoRowSpec(
+                    row=3,
+                    fields=[
+                        InfoLabel("项目名称：", col=1, value=proj_name, label_merge_to=2, value_col=3, value_merge_to=4),
+                        InfoLabel("居间人姓名：", col=5, value=inter_info.get("name", ""), value_col=6, value_merge_to=7),
+                        InfoLabel("居间费总额：", col=8, value=f"{total:,.2f} 元 ({fee_mode})", value_col=9, bold_value=True),
+                    ],
+                    spacer_row=4,
+                    spacer_height=8,
+                ),
+                headers=["序号", "付款批次", "支付比例(%)", "应付款金额(元)", "实际付款金额(元)",
+                         "付款日期", "备注", "剩余待付金额(元)", "付款状态"],
+                rows=data_rows,
+                data_number_formats={4: "#,##0.00", 5: "#,##0.00", 8: "#,##0.00"},
+                total=TotalSpec(
+                    values=[(5, paid_sum, "#,##0.00"), (8, remain_sum, "#,##0.00")],
+                    label_merge_to=2,
+                    fill_cols=[3, 4, 6, 7, 9],
+                ),
+                signature=SignatureSpec(
+                    blocks=[
+                        (9, [
+                            SigCell(f"居间人签字：{inter_info.get('name', '')}", 1, 3, align_h="left", align_v="bottom", border=True),
+                            SigCell("项目经理签字：", 7, 9, align_h="left", align_v="bottom", border=True),
+                        ]),
+                    ],
+                    row_heights={9: 36},
+                ),
+                col_widths={'A': 10, 'B': 20, 'C': 20, 'D': 25, 'E': 25,
+                            'F': 20, 'G': 25, 'H': 25, 'I': 15},
+            )
+            write_payment_sheet(ws, spec)
             wb.save(path)
             show_success_message(self, "导出成功", f"居间费明细已导出：\n{path}")
             os.startfile(path)

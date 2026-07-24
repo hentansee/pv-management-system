@@ -22,7 +22,8 @@ class TableMixin:
         try:
             from db import get_materials
             keyword = self.inv_search.text().strip()
-            rows = get_materials(keyword=keyword)
+            # 安全上限：避免超大库存无界灌表（配合 materials 索引）
+            rows = get_materials(keyword=keyword, limit=5000)
 
             self.inv_table_stock.setRowCount(len(rows))
             for row_idx, r in enumerate(rows):
@@ -87,8 +88,8 @@ class TableMixin:
             self._search_stock()
             return
         try:
-            from db import update_material
-            if update_material(code, unit_price=price):
+            from services import InventoryService
+            if InventoryService.update_material(code, unit_price=price):
                 EventBus.instance().status_message.emit(f"已更新物料单价：{code} = ¥{price:.2f}", 2000)
             else:
                 show_error_message(self, "保存失败", f"物料 {code} 单价更新失败")

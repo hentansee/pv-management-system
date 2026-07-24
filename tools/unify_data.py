@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """
 数据统一迁移脚本 v1.0
 - 合并 inventory.db 和 pv_data.db 的库存数据
@@ -108,51 +107,9 @@ def run_migration():
     # ── 1. 创建新表 ──
     print("\n── 第一步：创建新表 ──")
 
-    conn_main.executescript("""
-        CREATE TABLE IF NOT EXISTS materials (
-            code          TEXT PRIMARY KEY,
-            name          TEXT NOT NULL,
-            spec          TEXT DEFAULT '',
-            unit          TEXT DEFAULT '',
-            stock         REAL DEFAULT 0,
-            warning       REAL DEFAULT 0,
-            category      TEXT DEFAULT '',
-            unit_price    REAL DEFAULT 0,
-            supplier      TEXT DEFAULT '',
-            spec_code     TEXT DEFAULT NULL,
-            updated_at    TEXT DEFAULT '',
-            FOREIGN KEY (spec_code) REFERENCES pv_specs(id)
-        );
-
-        CREATE TABLE IF NOT EXISTS project_materials (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            project_id    TEXT NOT NULL,
-            material_code TEXT NOT NULL,
-            name          TEXT DEFAULT '',
-            spec          TEXT DEFAULT '',
-            qty           REAL DEFAULT 0,
-            unit          TEXT DEFAULT '',
-            unit_price    REAL DEFAULT 0,
-            total_price   REAL DEFAULT 0,
-            location      TEXT DEFAULT '',
-            created_at    TEXT DEFAULT '',
-            FOREIGN KEY (material_code) REFERENCES materials(code)
-        );
-
-        CREATE TABLE IF NOT EXISTS stock_transactions (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            material_code TEXT NOT NULL,
-            type          TEXT NOT NULL CHECK(type IN ('in', 'out', 'adjust')),
-            qty           REAL NOT NULL,
-            stock_before  REAL DEFAULT 0,
-            stock_after   REAL DEFAULT 0,
-            operator      TEXT DEFAULT '',
-            project_id    TEXT DEFAULT '',
-            remark        TEXT DEFAULT '',
-            time          TEXT DEFAULT '',
-            FOREIGN KEY (material_code) REFERENCES materials(code)
-        );
-    """)
+    # 复用主程序统一建表逻辑，避免 DDL 与主 schema 漂移
+    from db.schema import init_tables
+    init_tables(conn_main.cursor())
     conn_main.commit()
     print("  ✅ materials 表创建完成")
     print("  ✅ project_materials 表创建完成")

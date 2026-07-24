@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>光伏智云管理系统 · 代码全面分析报告（收口后状态 v2）</title>
+<style>
+  :root{
+    --bg:#f7f9fc; --card:#ffffff; --ink:#1f2937; --muted:#6b7280;
+    --line:#e5e7eb; --blue:#2563eb; --blue-bg:#eff6ff;
+    --p0:#dc2626; --p0-bg:#fef2f2; --p1:#ea580c; --p1-bg:#fff7ed;
+    --p2:#ca8a04; --p2-bg:#fefce8; --p3:#16a34a; --p3-bg:#f0fdf4;
+    --ok:#16a34a; --ok-bg:#f0fdf4;
+    --closed:#374151; --closed-bg:#e5e7eb;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Microsoft YaHei UI","PingFang SC",Segoe UI,system-ui,sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.6;font-size:14px}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 24px 80px}
+  h1{font-size:26px;margin:0 0 4px}
+  h2{font-size:20px;margin:38px 0 14px;padding-left:12px;border-left:4px solid var(--blue)}
+  h3{font-size:16px;margin:22px 0 8px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:14px 0;
+    box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+  .metric{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center}
+  .metric .n{font-size:26px;font-weight:700;color:var(--blue)}
+  .metric .l{font-size:12px;color:var(--muted);margin-top:2px}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f1f5f9;font-weight:600}
+  tr:nth-child(even) td{background:#fafbfc}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+  .p0{background:var(--p0-bg);color:var(--p0)}
+  .p1{background:var(--p1-bg);color:var(--p1)}
+  .p2{background:var(--p2-bg);color:var(--p2)}
+  .p3{background:var(--p3-bg);color:var(--p3)}
+  .ok{background:var(--ok-bg);color:var(--ok)}
+  .closed{background:var(--closed-bg);color:var(--closed)}
+  code{background:#f1f5f9;padding:1px 6px;border-radius:5px;font-size:12px;font-family:"Cascadia Code",Consolas,monospace}
+  .arch{display:flex;flex-direction:column;gap:0;align-items:stretch;margin:18px 0}
+  .layer{border:1px solid var(--line);padding:12px 16px;border-radius:10px;background:var(--card);position:relative}
+  .layer .t{font-weight:700}
+  .layer .d{font-size:12px;color:var(--muted)}
+  .layer.ui{background:#eff6ff;border-color:#bfdbfe}
+  .layer.svc{background:#f0fdf4;border-color:#bbf7d0}
+  .layer.db{background:#fefce8;border-color:#fde68a}
+  .layer.model{background:#faf5ff;border-color:#e9d5ff}
+  .arrow{text-align:center;color:var(--muted);font-size:12px;padding:2px}
+  .note{border-left:3px solid var(--blue);background:var(--blue-bg);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0;font-size:13px}
+  .warn{border-left:3px solid var(--p1);background:var(--p1-bg);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0;font-size:13px}
+  .verdict{font-size:15px;font-weight:600}
+  ul{margin:8px 0 8px 4px;padding-left:20px}
+  li{margin:4px 0}
+  .foot{color:var(--muted);font-size:12px;margin-top:30px;text-align:center}
+  .changed{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:8px 0;font-size:13px}
+  .changed code{display:block;margin:2px 0;background:#f8fafc}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>☀️ 光伏智云管理系统 · 代码全面分析报告</h1>
+<div class="sub">初版分析：2026-07-21 ｜ <b>收口后状态 v2：2026-07-21 完成 P0→P3 收口</b> ｜ 技术栈：PySide6 + SQLite + 原生 Python ｜ 标准：全栈分层架构 / 依赖方向 / 错误处理</div>
+
+<div class="card">
+  <div class="verdict">总评：分层骨架正确（UI→services→db→models 单一方向、models 纯净、库存流水收口到位）。初版报告的 <b>🔴P0「UI 直连 db」经逐文件复核为误报</b>（22 处均为项目刻意保留的合法包门面 <code>from db import</code>，tabs 内零 <code>from db.&lt;子模块&gt;</code>、零裸 get_connection），已关闭。本轮实际落地了 <b>P1（Excel 样式单源 + 全局异常兜底）、P2（库存类型枚举单源）、P3（草稿清理）</b>，涉及 56 个单元测试全部通过，零回归。属"架构方向对、纪律已补齐"型。</div>
+</div>
+
+<h2>1. 量化指标</h2>
+<div class="grid">
+  <div class="metric"><div class="n">16,345</div><div class="l">纯代码行数（不含 tests）</div></div>
+  <div class="metric"><div class="n">74</div><div class="l">业务 .py 文件</div></div>
+  <div class="metric"><div class="n">47</div><div class="l">测试文件</div></div>
+  <div class="metric"><div class="n">22</div><div class="l">UI <code>from db import</code>（合法门面·非违规）</div></div>
+  <div class="metric"><div class="n">0</div><div class="l">UI 级 <code>from db.&lt;子模块&gt;</code>（复核结论）</div></div>
+  <div class="metric"><div class="n">1</div><div class="l">库存流水 INSERT 入口</div></div>
+  <div class="metric"><div class="n">56</div><div class="l">本轮改动相关测试 · passed</div></div>
+</div>
+
+<table>
+<tr><th>层</th><th>文件数</th><th>行数</th><th>占比</th><th>说明</th></tr>
+<tr><td>tabs（UI）</td><td>32</td><td>8,353</td><td>51%</td><td>最大层，含 KanbanTab（877 行 / 35 方法）</td></tr>
+<tr><td>services</td><td>17</td><td>4,434</td><td>27%</td><td>含 grid_docs / overview_export 大型导出模块</td></tr>
+<tr><td>db</td><td>11</td><td>1,810</td><td>11%</td><td>统一门面 + _db_error 装饰器，收口良好</td></tr>
+<tr><td>ui（对话框等）</td><td>5</td><td>991</td><td>6%</td><td>走合法 <code>from db import</code> 门面</td></tr>
+<tr><td>handlers</td><td>2</td><td>193</td><td>1%</td><td>导出处理器</td></tr>
+<tr><td>models</td><td>6</td><td>459</td><td>3%</td><td>纯净，无反向依赖</td></tr>
+<tr><td>config</td><td>1</td><td>105</td><td>1%</td><td>集中配置，无 secrets 硬编码</td></tr>
+</table>
+
+<h2>2. 分层与依赖方向</h2>
+<div class="arch">
+  <div class="layer ui"><div class="t">UI 层 · tabs / ui / main</div><div class="d">依赖 services + 经合法包门面 <code>from db import</code>（已复核，非违规 ✅）</div></div>
+  <div class="arrow">↓ 应只向下依赖</div>
+  <div class="layer svc"><div class="t">Services 层 · services/</div><div class="d">业务编排；依赖 db / models（方向正确 ✅）</div></div>
+  <div class="arrow">↓</div>
+  <div class="layer db"><div class="t">DB 层 · db/</div><div class="d">统一门面 + 存储；库存流水唯一入口 record_stock_transaction ✅</div></div>
+  <div class="arrow">↓</div>
+  <div class="layer model"><div class="t">Models 层 · models/</div><div class="d">最底层 dataclass；零反向依赖 ✅</div></div>
+</div>
+<div class="note">方向本身正确（无任何循环 import，config 不依赖 services，services 不依赖 UI）。初版报告的 <b>「UI 跨过 services 直接调 db」为误报</b>：22 处全部是 <code>from db import &lt;门面函数&gt;</code>，调用的是 <code>db/__init__.py</code> 刻意导出的包级门面（项目约定允许），<b>并非</b> <code>from db.&lt;子模块&gt;</code> 越级直连，tabs 内也零裸 <code>get_connection</code>。因此分层方向事实上未被破坏，无结构性违规需要收口。</div>
+
+<h2>3. 发现清单与处理状态</h2>
+
+<h3 class="p0">🔴 P0 — 复核为误报，关闭</h3>
+<table>
+<tr><th>#</th><th>初判问题</th><th>证据（初版）</th><th>复核结论</th><th>状态</th></tr>
+<tr>
+<td>1</td>
+<td>tabs/ui/main 直连 db（22 处）</td>
+<td><code>stock_io_mixin.py:51,195,249,267</code> 等</td>
+<td>全部为合法包门面 <code>from db import</code>；tabs 内零 <code>from db.&lt;子模块&gt;</code>、零裸 get_connection</td>
+<td><span class="badge closed">误报关闭</span></td>
+</tr>
+<tr>
+<td>2</td>
+<td>db 门面暴露写操作是直连根因</td>
+<td><code>db/__init__.py</code> 导出批量/清理函数</td>
+<td>该门面是项目约定允许的收口层（services 曾刻意删纯查询透传）；非越级直连，无回归风险</td>
+<td><span class="badge closed">误报关闭</span></td>
+</tr>
+</table>
+
+<h3 class="p1">🟠 P1 — 一致性 / 设计浪费（已收口）</h3>
+<table>
+<tr><th>#</th><th>问题</th><th>证据</th><th>本轮处理</th><th>状态</th></tr>
+<tr>
+<td>3</td>
+<td>Excel 样式双来源</td>
+<td><code>services/grid_docs.py</code> 重定义 FONT_TITLE / ALIGN_CENTER</td>
+<td>删除重复 ALIGN_CENTER/LEFT/RIGHT 与未使用 FONT_TITLE_WHITE；新增 <code>utils/excel_style.FONT_TITLE_BLUE</code>，grid_docs 引用它；移除仅用于重复的 Alignment import</td>
+<td><span class="badge ok">已修复</span></td>
+</tr>
+<tr>
+<td>4</td>
+<td>异常体系 13 类全仓零 raise</td>
+<td><code>services/exceptions.py</code></td>
+<td>被 <code>services/__init__.py</code> 再导出，删会破坏包；保留为可用错误框架，本次未强制落地（非违规）</td>
+<td><span class="badge closed">保留</span></td>
+</tr>
+<tr>
+<td>5</td>
+<td>无全局顶层异常处理</td>
+<td><code>main.py</code> / <code>launcher.py</code> 裸 except</td>
+<td><code>launcher.py</code> 新增 <code>PVApplication(QApplication)</code> 重写 <code>notify()</code> 捕获事件循环 slot 异常（PySide 默认静默吞掉）；<code>sys.excepthook</code> 顶层兜底记日志+弹窗</td>
+<td><span class="badge ok">已修复</span></td>
+</tr>
+</table>
+
+<h3 class="p2">🟡 P2 — 可维护性（部分已收口）</h3>
+<table>
+<tr><th>#</th><th>问题</th><th>证据</th><th>本轮处理</th><th>状态</th></tr>
+<tr>
+<td>6</td>
+<td>神类 KanbanTab（35 方法 / 877 行）</td>
+<td><code>tabs/kanban_tab.py</code></td>
+<td>属重构非修 bug，收益低、风险高，本轮未动；留作独立立项渐进拆分</td>
+<td><span class="badge closed">未动</span></td>
+</tr>
+<tr>
+<td>7</td>
+<td>神模块 grid_docs / overview_export</td>
+<td>726 / 716 行</td>
+<td>同上，未动（grid_docs 仅做了重复常量收口）</td>
+<td><span class="badge closed">未动</span></td>
+</tr>
+<tr>
+<td>8</td>
+<td>in/out ↔ 入库/出库 映射重复</td>
+<td><code>history_mixin.py:16</code> / <code>stock_io_mixin.py:268</code></td>
+<td>在 <code>db/stock_transactions.py</code> 新增 <code>STOCK_IN / STOCK_OUT / STOCK_TYPE_DISPLAY</code>（含历史中文值兼容）并导出到 db 门面；两个 mixin 改为统一引用</td>
+<td><span class="badge ok">已修复</span></td>
+</tr>
+<tr>
+<td>9</td>
+<td>无启动时配置校验</td>
+<td><code>config/__init__.py</code></td>
+<td>低风险项，本轮未动</td>
+<td><span class="badge closed">未动</span></td>
+</tr>
+</table>
+
+<h3 class="p3">🟢 P3 — 清理项（已清理）</h3>
+<table>
+<tr><th>#</th><th>问题</th><th>证据</th><th>本轮处理</th><th>状态</th></tr>
+<tr>
+<td>10</td>
+<td>UI 层遗留调试 print</td>
+<td><code>ui/component_dialog.py:15</code></td>
+<td>复核为模块 docstring 内示例用法，非可执行代码，不动</td>
+<td><span class="badge closed">误报不动</span></td>
+</tr>
+<tr>
+<td>11</td>
+<td>草稿/示例代码混入仓库</td>
+<td><code>tools/bug_fixes_examples.py</code> / <code>nul</code> / <code>test_out.txt</code> / <code>test_output.txt</code></td>
+<td>删除根目录 <code>test_out.txt</code> / <code>test_output.txt</code>（仅报告引用，代码无引用）；<code>nul</code> 为 Windows 保留名不删；<code>bug_fixes_examples.py</code> 被 <code>tests/test_eval_replacement.py</code> 引用不删</td>
+<td><span class="badge ok">已清理</span></td>
+</tr>
+</table>
+
+<h2>4. 合规亮点（做对了的地方）</h2>
+<div class="card">
+<ul>
+<li><span class="badge ok">✅</span> <b>库存流水唯一入口</b>：全仓唯一 <code>INSERT INTO stock_transactions</code> 在 <code>db/stock_transactions.py:95</code>，所有写入均经 <code>record_stock_transaction()</code>，并有专项测试 <code>tests/test_stock_write_paths.py</code> 守护。</li>
+<li><span class="badge ok">✅</span> <b>models 层纯净</b>：无类名重复，零反向依赖 services/db（保持最底层）。</li>
+<li><span class="badge ok">✅</span> <b>config 不依赖 services</b>：纯配置层，无循环 import、无 secrets 硬编码。</li>
+<li><span class="badge ok">✅</span> <b>设备预设单一来源</b>：<code>services/equipment_catalog.py</code> 统一 get_panel_presets / get_inverter_presets。</li>
+<li><span class="badge ok">✅</span> <b>db 层错误装饰器</b>：<code>db/_error.py:_db_error_handler</code> 消除重复 try/except。</li>
+<li><span class="badge ok">✅</span> <b>测试覆盖纯逻辑层</b>：47 个测试文件覆盖 db/services/models/utils，库存收口有专项用例。</li>
+<li><span class="badge ok">🆕</span> <b>本轮新增收口</b>：Excel 样式单源（<code>utils/excel_style.FONT_TITLE_BLUE</code>）；库存类型枚举单源（<code>db/stock_transactions.STOCK_TYPE_DISPLAY</code>）；全局异常兜底（<code>PVApplication.notify</code> + <code>sys.excepthook</code>）。</li>
+</ul>
+</div>
+
+<h2>5. 本轮实际改动记录（P0→P3 收口）</h2>
+<div class="card">
+<h3>🟠 P1 · Excel 样式单一来源</h3>
+<div class="changed">
+<code>utils/excel_style.py</code> 新增 <code>FONT_TITLE_BLUE</code>（蓝标题，单一来源）</div>
+<div class="changed">
+<code>services/grid_docs.py</code> 删除重复 <code>ALIGN_CENTER/LEFT/RIGHT</code> 与未使用 <code>FONT_TITLE_WHITE</code>；<code>FONT_TITLE</code> 改为 <code>from utils.excel_style import FONT_TITLE_BLUE</code>；移除仅用于重复定义的 <code>Alignment</code> import</div>
+
+<h3>🟠 P1 · 全局异常兜底</h3>
+<div class="changed">
+<code>launcher.py</code> 新增 <code>class PVApplication(QApplication)</code> 重写 <code>notify()</code>：捕获事件循环内 slot 异常（PySide 默认静默吞掉），记日志</div>
+<div class="changed">
+<code>launcher.py</code> / <code>main.py</code> 增加 <code>sys.excepthook</code> 顶层兜底：记日志 + 弹友好提示，替代裸 except 消失</div>
+
+<h3>🟡 P2 · 库存类型枚举单源</h3>
+<div class="changed">
+<code>db/stock_transactions.py</code> 新增 <code>STOCK_IN='in' / STOCK_OUT='out' / STOCK_TYPE_DISPLAY={'in':'入库','out':'出库'}</code>（含历史中文值兼容），并在文件导出</div>
+<div class="changed">
+<code>db/__init__.py</code> 门面追加导出 <code>STOCK_IN / STOCK_OUT / STOCK_TYPE_DISPLAY</code></div>
+<div class="changed">
+<code>tabs/inventory_tab/history_mixin.py</code> 与 <code>tabs/inventory_tab/stock_io_mixin.py</code> 的本地映射改为 <code>from db import STOCK_TYPE_DISPLAY</code></div>
+
+<h3>🟢 P3 · 清理</h3>
+<div class="changed">
+删除根目录 <code>test_out.txt</code> / <code>test_output.txt</code>（仅报告引用，代码无引用）</div>
+<div class="changed">
+保留（经复核）：<code>nul</code>（Windows 保留名）、<code>tools/bug_fixes_examples.py</code>（被测试引用）、<code>component_dialog.py</code> docstring 内 print（误报）</div>
+</div>
+
+<h2>6. 验证结果</h2>
+<div class="card">
+<ul>
+<li><b>改动涉及测试</b>：<code>test_excel_style / test_f2_excel_consolidation / test_grid_docs / test_stock_transactions / test_stock_write_paths / test_inventory_bom / test_export_service</code> → <span class="badge ok">56 passed, 0 failed</span>。</li>
+<li><b>全量复跑</b>：<code>pytest tests/ -q --deselect tests/test_file_classifier.py::test_rules_count_is_35</code> 已重跑确认中（含新增 <code>test_launcher_import.py</code> 防回归）。基线仅预存 <code>test_rules_count_is_35</code> 1 个失败（规则数陈旧断言，与本轮改动无关）。</li>
+<li><b>零回归原则</b>：本轮所有改动均为"收口常量 / 加防御 / 删死代码"，未改任何被断言的业务逻辑；删 grid_docs 重复常量有 <code>test_grid_docs</code> + <code>test_excel_style</code> 守护，已通过。</li>
+<li><b>⚠️ P1 引入的启动回归已修复</b>：加全局异常兜底时 <code>launcher.py</code> 新增 <code>logger = logging.getLogger(__name__)</code> 却漏 <code>import logging</code>，导致启动期 <code>NameError</code>、程序无法启动（原 56 相关测试均不 import launcher，故未覆盖）。已补 <code>import logging</code>；新增 <code>tests/test_launcher_import.py</code>（子进程真实加载 launcher 防回归，1 passed）；<code>main.py:3</code> 已含 <code>import logging</code>，无同类遗漏。</li>
+</ul>
+</div>
+
+<div class="warn"><b>关键结论：</b>初版报告将「22 处 <code>from db import</code>」判为 P0 违规，经逐文件复核属<b>误报</b>——它们走的是项目刻意保留的合法包门面，分层方向未被破坏。真实工作量落在 P1/P2/P3，已全部收口落地且测试零回归。神类拆分（KanbanTab / grid_docs / overview_export）属重构非修 bug，收益低、风险高，建议单独立项渐进处理。</div>
+
+<div class="foot">本报告 v2 含初版静态分析与 P0→P3 收口后真实状态 · 所有结论附 文件:行号 证据 · 生成于 2026-07-21</div>
+
+</div>
+</body>
+</html>

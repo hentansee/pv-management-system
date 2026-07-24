@@ -31,6 +31,19 @@ if TYPE_CHECKING:
     from models import Project
 
 
+def resolve_initial_projects(parent) -> list:
+    """从父级（通常为 MainWindow）安全提取当前项目列表。
+
+    用于 Tab 在 ``__init__`` 中兜底缓存初始项目，避免
+    ``EventBus.projects_updated`` 信号在 Tab 懒加载前已发射、导致
+    看板/概览统计首次显示为 0 的回归（见 FP-12 修复记录）。
+    """
+    if parent is None:
+        return []
+    projects = getattr(parent, "projects", None)
+    return list(projects) if projects else []
+
+
 # ---------------------------------------------------------------------------
 # Mixin 宿主协议（结构化子类型检查，PEP 544）
 # ---------------------------------------------------------------------------

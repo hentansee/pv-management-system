@@ -10,37 +10,32 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
+# Excel 导出样式统一收口到 utils.excel_style（单一来源）
+from utils.excel_style import (
+    write_headers, write_data_row,
+    BORDER_THIN, FILL_HEADER_BLUE, FONT_HEADER_WHITE, ALIGN_CENTER,
+)
+
 
 def export_stock_to_excel(rows: list, path: str) -> bool:
     """将库存数据导出为 Excel"""
     try:
         import openpyxl
-        from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.title = "库存清单"
 
-        thin = Side(style="thin")
-        border = Border(left=thin, right=thin, top=thin, bottom=thin)
-        header_fill = PatternFill("solid", fgColor="4472C4")
-        header_font = Font(bold=True, color="FFFFFF", size=11)
-
         headers = ["物料编码", "物料名称", "规格", "单位", "库存", "预警", "单价", "分类"]
-        for col, h in enumerate(headers, 1):
-            c = ws.cell(row=1, column=col, value=h)
-            c.font = header_font; c.fill = header_fill
-            c.alignment = Alignment(horizontal="center"); c.border = border
+        write_headers(ws, 1, headers, fill=FILL_HEADER_BLUE,
+                      font=FONT_HEADER_WHITE, alignment=ALIGN_CENTER, border=BORDER_THIN)
 
         for i, r in enumerate(rows, 2):
             vals = [
                 r["code"], r["name"], r.get("spec", ""), r.get("unit", ""),
                 r["stock"], r.get("warning", 0), r.get("unit_price", 0), r.get("category", ""),
             ]
-            for col, val in enumerate(vals, 1):
-                c = ws.cell(row=i, column=col, value=val)
-                c.border = border
-                c.alignment = Alignment(horizontal="center")
+            write_data_row(ws, i, vals, alignment=ALIGN_CENTER, border=BORDER_THIN)
 
         wb.save(path)
         return True
@@ -53,32 +48,21 @@ def export_history_to_excel(rows: list, path: str) -> bool:
     """将历史记录导出为 Excel"""
     try:
         import openpyxl
-        from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.title = "进出记录"
 
-        thin = Side(style="thin")
-        border = Border(left=thin, right=thin, top=thin, bottom=thin)
-        header_fill = PatternFill("solid", fgColor="4472C4")
-        header_font = Font(bold=True, color="FFFFFF", size=11)
-
         headers = ["日期", "物料编码", "类型", "数量", "单价", "操作人", "项目", "备注"]
-        for col, h in enumerate(headers, 1):
-            c = ws.cell(row=1, column=col, value=h)
-            c.font = header_font; c.fill = header_fill
-            c.alignment = Alignment(horizontal="center"); c.border = border
+        write_headers(ws, 1, headers, fill=FILL_HEADER_BLUE,
+                      font=FONT_HEADER_WHITE, alignment=ALIGN_CENTER, border=BORDER_THIN)
 
         for i, r in enumerate(rows, 2):
             vals = [
                 r["time"], r["code"], r["type"], r["qty"],
                 r.get("unit_price", 0), r["operator"], r["project_id"], r["remark"],
             ]
-            for col, val in enumerate(vals, 1):
-                c = ws.cell(row=i, column=col, value=val)
-                c.border = border
-                c.alignment = Alignment(horizontal="center")
+            write_data_row(ws, i, vals, alignment=ALIGN_CENTER, border=BORDER_THIN)
 
         wb.save(path)
         return True

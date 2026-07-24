@@ -1,10 +1,13 @@
 """杂项付款子 Tab — UI 构建与所有相关方法。
 
 从 payment_tab.py 拆分（Phase 2.4）。以 Mixin 形式提供给 PaymentTab。
+v2: 读写从 project.misc_payments → project_payments 独立表。
 """
 from __future__ import annotations
 
 import os
+from typing import Dict, Any, List
+
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QScrollArea, QFrame, QFormLayout,
     QGroupBox, QLabel, QPushButton,
@@ -16,6 +19,7 @@ from PySide6.QtCore import Qt
 from utils import show_warning_message, show_success_message, show_error_message, confirm_action
 from tabs.payment.dialogs import MiscPaymentDialog
 from ui.widgets import create_standard_table, populate_table
+from db import get_payments, add_payment, update_payment, delete_payment
 
 HAS_OPENPYXL = True
 try:
@@ -31,6 +35,15 @@ class MiscPaymentMixin:
     - ``self.project`` — 当前项目对象
     - ``self._save_data()`` — 触发持久化保存
     """
+
+    def _assert_host_contract(self):
+        """运行时检查宿主是否满足 Mixin 契约。"""
+        assert hasattr(self, 'project'), (
+            f"{type(self).__name__} 宿主必须提供 project 属性"
+        )
+        assert hasattr(self, '_save_data'), (
+            f"{type(self).__name__} 宿主必须提供 _save_data() 方法"
+        )
 
     # ── UI 构建 ──────────────────────────────────────────────────────
     def _build_misc_payment_tab(self):
@@ -94,18 +107,35 @@ class MiscPaymentMixin:
 
         return root_w
 
+    # ── 辅助 ──────────────────────────────────────────────────────────
+
+    @property
+    def _misc_project_id(self) -> str:
+        p = getattr(self, "project", None)
+        return p.name if p else ""
+
+    def _get_misc_records(self) -> List[Dict[str, Any]]:
+        """从 project_payments 表读取杂项付款记录"""
+        pid = self._misc_project_id
+        if not pid:
+            return []
+        return get_payments(pid, "misc")
+
     # ── 数据加载与保存 ──────────────────────────────────────────────
     def load_misc_payment_data(self):
+        self._assert_host_contract()
         if not self.project:
             return
         self._refresh_misc_payment_table()
 
-    def save_misc_payment_info(self):
+    def save_misc_payment_info(self, silent=False):
+        self._assert_host_contract()
         if not self.project:
             show_warning_message(self, "提示", "请先选择项目！")
             return
         self._save_data()
-        show_success_message(self, "保存成功", "杂项付款信息已保存！")
+        if not silent:
+            show_success_message(self, "保存成功", "杂项付款信息已保存！")
 
     # ── CRUD ────────────────────────────────────────────────────────
     def add_misc_payment_record(self):
@@ -115,7 +145,7 @@ class MiscPaymentMixin:
         dialog = MiscPaymentDialog(parent=self)
         if dialog.exec():
             data = dialog.get_data()
-            self.project.misc_payments.append(data)
+            add_payment(self._misc_project_id, "misc", data)
             self._refresh_misc_payment_table()
 
     def edit_misc_payment_record(self):
@@ -126,13 +156,16 @@ class MiscPaymentMixin:
             show_warning_message(self, "提示", "请先选择一条记录！")
             return
         row = selected[0].row()
-        records = self.project.misc_payments
+        records = self._get_misc_records()
         if row >= len(records):
             return
-        dialog = MiscPaymentDialog(records[row], parent=self)
+        rec = records[row]
+        dialog = MiscPaymentDialog(rec, parent=self)
         if dialog.exec():
-            records[row] = dialog.get_data()
-            self._refresh_misc_payment_table()
+            rec_id = rec.get("id")
+            if rec_id:
+                update_payment(rec_id, dialog.get_data())
+                self._refresh_misc_payment_table()
 
     def delete_misc_payment_record(self):
         if not self.project:
@@ -142,12 +175,15 @@ class MiscPaymentMixin:
             show_warning_message(self, "提示", "请先选择一条记录！")
             return
         row = selected[0].row()
-        records = self.project.misc_payments
+        records = self._get_misc_records()
         if row >= len(records):
             return
+        rec = records[row]
         if confirm_action(self, "确认删除", "确定要删除这条付款记录吗？"):
-            records.pop(row)
-            self._refresh_misc_payment_table()
+            rec_id = rec.get("id")
+            if rec_id:
+                delete_payment(rec_id)
+                self._refresh_misc_payment_table()
 
     # ── 刷新表格 ────────────────────────────────────────────────────
     def _refresh_misc_payment_table(self):
@@ -156,7 +192,7 @@ class MiscPaymentMixin:
             self.misc_total_label.setText("0.00")
             return
 
-        records = self.project.misc_payments
+        records = self._get_misc_records()
         total_amount = sum(r.get("amount", 0) or 0 for r in records)
 
         populate_table(self.misc_payment_table, records, [
@@ -185,7 +221,7 @@ class MiscPaymentMixin:
 
         p = self.project
         proj_name = p.name
-        records = p.misc_payments
+        records = self._get_misc_records()
 
         path, _ = QFileDialog.getSaveFileName(
             self, "保存杂项付款明细",
@@ -196,73 +232,41 @@ class MiscPaymentMixin:
             return
 
         try:
+            from tabs.payment.payment_excel_helper import (
+                write_payment_sheet, PaymentSheetSpec, TotalSpec,
+            )
             import openpyxl
-            from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
             wb = openpyxl.Workbook()
             ws = wb.active
-            ws.title = "杂项付款明细"
-
-            thin = Side(style="thin", color="000000")
-            border_all = Border(left=thin, right=thin, top=thin, bottom=thin)
-            header_fill = PatternFill("solid", start_color="DDEBF7")
-            title_fill = PatternFill("solid", start_color="58A6FF")
-            title_font = Font(name="微软雅黑", bold=True, size=16, color="FFFFFF")
-            bold_font = Font(name="微软雅黑", bold=True, size=10)
-            normal_font = Font(name="微软雅黑", size=10)
-            center = Alignment(horizontal="center", vertical="center", wrap_text=True)
-
-            ws.merge_cells("A1:E1")
-            c = ws.cell(row=1, column=1, value=f"{proj_name} - 杂项付款明细")
-            c.font = title_font
-            c.fill = title_fill
-            c.alignment = center
-            ws.row_dimensions[1].height = 30
-
-            headers = ["序号", "费用类型", "付款金额(元)", "付款日期", "备注"]
-            for col, header in enumerate(headers, start=1):
-                c = ws.cell(row=3, column=col, value=header)
-                c.font = bold_font
-                c.fill = header_fill
-                c.alignment = center
-                c.border = border_all
-
-            for row_idx, rec in enumerate(records, start=4):
-                row_data = [
-                    row_idx - 3,
-                    rec.get("expense_type", ""),
-                    rec.get("amount", 0),
-                    rec.get("pay_date", ""),
-                    rec.get("remark", ""),
-                ]
-                for col_idx, val in enumerate(row_data, start=1):
-                    c = ws.cell(row=row_idx, column=col_idx, value=val)
-                    c.font = normal_font
-                    c.alignment = center
-                    c.border = border_all
-                    if col_idx == 3:
-                        c.number_format = '#,##0.00'
-
-            total_row = len(records) + 5
-            ws.merge_cells(f"A{total_row}:B{total_row}")
-            c = ws.cell(row=total_row, column=1, value="合计")
-            c.font = bold_font
-            c.fill = header_fill
-            c.alignment = center
-            c.border = border_all
 
             total_amount = sum(r.get("amount", 0) for r in records)
-            ws.cell(row=total_row, column=3, value=total_amount).font = bold_font
-            ws.cell(row=total_row, column=3).alignment = center
-            ws.cell(row=total_row, column=3).border = border_all
-            ws.cell(row=total_row, column=3).number_format = '#,##0.00'
+            data_rows = [
+                [idx, r.get("expense_type", ""), r.get("amount", 0),
+                 r.get("pay_date", ""), r.get("remark", "")]
+                for idx, r in enumerate(records, 1)
+            ]
 
-            ws.column_dimensions['A'].width = 10
-            ws.column_dimensions['B'].width = 20
-            ws.column_dimensions['C'].width = 20
-            ws.column_dimensions['D'].width = 20
-            ws.column_dimensions['E'].width = 30
-
+            spec = PaymentSheetSpec(
+                sheet_name="杂项付款明细",
+                title_text=f"{proj_name} - 杂项付款明细",
+                title_fill="58A6FF",
+                header_fill="DDEBF7",
+                title_cols=5,
+                title_height=30,
+                header_row=3,
+                header_height=None,
+                headers=["序号", "费用类型", "付款金额(元)", "付款日期", "备注"],
+                rows=data_rows,
+                data_number_formats={3: "#,##0.00"},
+                total=TotalSpec(
+                    values=[(3, total_amount, "#,##0.00")],
+                    label_merge_to=2,
+                    gap=1,
+                ),
+                col_widths={'A': 10, 'B': 20, 'C': 20, 'D': 20, 'E': 30},
+            )
+            write_payment_sheet(ws, spec)
             wb.save(path)
             show_success_message(self, "导出成功", f"杂项付款明细已导出：\n{path}")
             os.startfile(path)

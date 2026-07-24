@@ -289,9 +289,9 @@ class DashboardWidget(QWidget):
         super().__init__(parent)
         self.project_data = []
         self.inv_stats = (0, 0)
-        self.profit_data = {}
+        self.kw_by_project = {}
 
-    def refresh(self, projects, inv_stats=None, profit_data=None):
+    def refresh(self, projects, inv_stats=None, kw_by_project=None):
         """刷新数据后重绘"""
         self.project_data = []
         for p in projects:
@@ -301,8 +301,8 @@ class DashboardWidget(QWidget):
                 self.project_data.append((p.name, p.type, []))
         if inv_stats:
             self.inv_stats = inv_stats
-        if profit_data:
-            self.profit_data = profit_data
+        if kw_by_project:
+            self.kw_by_project = kw_by_project
         self.update()
 
     def paintEvent(self, event):
@@ -446,9 +446,9 @@ class DashboardWidget(QWidget):
         card_w = (w - 40) // 2
         self._draw_card(p, x + 10, y + 40, card_w, h - 50, "#6f42c1",
                         "项目总数", str(len(self.project_data)))
-        if self.profit_data:
+        if self.kw_by_project:
             self._draw_card(p, x + card_w + 20, y + 40, card_w, h - 50, "#e67e22",
-                            "预计总收益", f"{sum(self.profit_data.values()):.1f}万")
+                            "预计总收益", f"{sum(self.kw_by_project.values()):.1f}万")
         else:
             self._draw_card(p, x + card_w + 20, y + 40, card_w, h - 50, "#95a5a6",
                             "收益数据", "计算中...")

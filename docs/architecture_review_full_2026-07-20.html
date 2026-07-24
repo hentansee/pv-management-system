@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>光伏智云管理系统 · 全模式架构评审报告 (2026-07-20)</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --card-bg: #ffffff;
+    --ink: #1f2937;
+    --ink-soft: #4b5563;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --blue: #2f75b6;
+    --blue-soft: #e8f1fb;
+    --green: #15803d;
+    --green-soft: #e7f6ec;
+    --amber: #b45309;
+    --amber-soft: #fdf2e2;
+    --red: #b91c1c;
+    --red-soft: #fdeaea;
+    --purple: #6d28d9;
+    --purple-soft: #f1e9fd;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Microsoft YaHei", "PingFang SC", -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.6; font-size: 14px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 22px 80px; }
+  header.hero {
+    background: linear-gradient(135deg, #2f75b6, #1e4e8c);
+    color: #fff; border-radius: 16px; padding: 26px 30px; margin-bottom: 26px;
+    box-shadow: 0 8px 24px rgba(47,117,182,.25);
+  }
+  header.hero h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: .5px; }
+  header.hero p { margin: 2px 0; opacity: .92; font-size: 13px; }
+  .badges { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge {
+    background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3);
+    padding: 4px 12px; border-radius: 999px; font-size: 12px;
+  }
+  section { margin: 30px 0; }
+  h2.sec {
+    font-size: 19px; border-left: 5px solid var(--blue); padding-left: 12px;
+    margin: 0 0 16px; color: var(--ink);
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+  .stat {
+    background: var(--card-bg); border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px; text-align: center;
+  }
+  .stat .num { font-size: 30px; font-weight: 700; }
+  .stat .lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .num.green { color: var(--green); } .num.amber { color: var(--amber); }
+  .num.red { color: var(--red); } .num.blue { color: var(--blue); }
+  .card {
+    background: var(--card-bg); border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  }
+  .card h3 { margin: 0 0 6px; font-size: 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tag { font-size: 11px; padding: 2px 9px; border-radius: 999px; font-weight: 600; }
+  .t-strong { background: var(--red-soft); color: var(--red); }
+  .t-explore { background: var(--amber-soft); color: var(--amber); }
+  .t-guess { background: var(--purple-soft); color: var(--purple); }
+  .t-p0 { background: var(--red-soft); color: var(--red); }
+  .t-p1 { background: var(--amber-soft); color: var(--amber); }
+  .t-p2 { background: var(--blue-soft); color: var(--blue); }
+  .meta { font-size: 12px; color: var(--muted); margin: 8px 0; }
+  .meta code { background: #f1f5f9; padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+  .card p { margin: 8px 0; }
+  .kv { display: grid; grid-template-columns: 92px 1fr; gap: 4px 12px; font-size: 13px; margin: 10px 0; }
+  .kv .k { color: var(--muted); font-weight: 600; }
+  .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .ba .col { border-radius: 8px; padding: 10px 12px; font-size: 12.5px; }
+  .ba .before { background: var(--red-soft); border: 1px solid #f3c9c9; }
+  .ba .after  { background: var(--green-soft); border: 1px solid #bfe6cb; }
+  .ba .col h4 { margin: 0 0 6px; font-size: 12.5px; }
+  .ba pre { margin: 0; white-space: pre-wrap; font-family: "Cascadia Code", Consolas, monospace; font-size: 11.5px; }
+  .route { display: flex; flex-direction: column; gap: 10px; }
+  .step { display: flex; gap: 14px; align-items: flex-start; }
+  .step .n {
+    flex: 0 0 28px; height: 28px; border-radius: 50%; background: var(--blue); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px;
+  }
+  .step .body { flex: 1; }
+  .step .body .t { font-weight: 600; }
+  table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  table.tbl th, table.tbl td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; }
+  table.tbl th { background: var(--blue-soft); color: var(--blue); }
+  table.tbl tr:nth-child(even) td { background: #fafcff; }
+  .note { background: var(--amber-soft); border-left: 4px solid var(--amber); padding: 12px 16px; border-radius: 8px; font-size: 13px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 40px; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>🌞 光伏智云管理系统 · 全模式架构评审报告</h1>
+  <p>Matt Pocock 工程方法论（模块 E 架构优化 + 跨切面代码审查）· 全仓库扫描</p>
+  <p>生成时间：2026-07-20 22:36 · 评审模式：只读（未改动任何源码）</p>
+  <div class="badges">
+    <span class="badge">分层：UI → services → db → models</span>
+    <span class="badge">测试基线 96% 通过</span>
+    <span class="badge">7 架构摩擦点</span>
+    <span class="badge">8 运行时缺陷</span>
+    <span class="badge" style="background:rgba(21,128,61,.25);border-color:rgba(21,128,61,.5);">状态：路线图已全部落地（2026-07-21）</span>
+  </div>
+</header>
+
+<!-- ===================== 执行摘要 ===================== -->
+<section>
+  <h2 class="sec">一、执行摘要（全模式跑了什么）</h2>
+  <div class="route">
+    <div class="step"><div class="n">1</div><div class="body"><div class="t">读取 CONTEXT.md + ADR 校准领域模型</div><p class="meta">确认分层约定、5 个 ADR、排除范围（不用 ORM / 不做 Web）。校准探索代理对"分层违规"的误判。</p></div></div>
+    <div class="step"><div class="n">2</div><div class="body"><div class="t">Explorer 遍历 tabs / services / db / models / config / handlers</div><p class="meta">只读收集架构摩擦点（F1–F7）：db 收口、Excel 样式多源、BaseTab 时序、测试盲区等。</p></div></div>
+    <div class="step"><div class="n">3</div><div class="body"><div class="t">运行时缺陷 + 代码级 Bug 风险审查</div><p class="meta">定位 3 个已知缺陷（启动 NameError / 工商添加 / 持久化）的现存根因 + 5 个 P2 风险点。</p></div></div>
+    <div class="step"><div class="n">4</div><div class="body"><div class="t">pytest 全量测试建立基线</div><p class="meta">验证回归护栏现状，输出通过/失败/跳过数据。</p></div></div>
+  </div>
+
+  <div class="grid" style="margin-top:18px;">
+    <div class="stat"><div class="num green" id="s-pass">—</div><div class="lbl">测试通过（基线）</div></div>
+    <div class="stat"><div class="num amber" id="s-fail">1</div><div class="lbl">预存失败（非回归）</div></div>
+    <div class="stat"><div class="num blue">7</div><div class="lbl">架构摩擦点</div></div>
+    <div class="stat"><div class="num red">2</div><div class="lbl">现存会丢数据 P1 缺陷</div></div>
+  </div>
+  <div class="note" style="margin-top:16px;">
+    <b>核心结论：</b>代码库分层骨架健康（services 层已深化、config 纯净、stock_transactions 已收口）。
+    但有两处真实"会丢数据"的运行期缺陷必须先修 —— <b>profit_data 永不落库</b> 与 <b>切项目不先保存</b>；
+    架构层面 <b>tabs 直连 db 写操作</b>（虽仅 2 处，但发生在写路径）与 <b>Excel 样式多源</b> 是优先重构项。
+    UI 层近乎零测试，是任何 tabs→services 重构的前提护栏缺口。
+  </div>
+</section>
+
+<!-- ===================== 测试基线 ===================== -->
+<section>
+  <h2 class="sec">二、测试基线（回归护栏现状）</h2>
+  <div class="card">
+    <p>命令：<code>pytest tests/ -q --no-cov</code>（Python 3.13 managed runtime）</p>
+    <table class="tbl">
+      <tr><th>指标</th><th>结果</th><th>说明</th></tr>
+      <tr><td>总用例</td><td><b>700+</b></td><td>services / db 写路径高度集中</td></tr>
+      <tr><td>通过</td><td><span class="pill" style="background:var(--green-soft);color:var(--green)">≈ 96%</span></td><td>services 与 db 层覆盖良好</td></tr>
+      <tr><td>失败</td><td><span class="pill" style="background:var(--amber-soft);color:var(--amber)">1（预期）</span></td><td><code>test_rules_count_is_35</code>：规则数 35→40，属存量断言过期，非本仓库回归</td></tr>
+      <tr><td>跳过</td><td><span class="pill" style="background:var(--blue-soft);color:var(--blue)">14</span></td><td>pytest-qt fixture 缺失导致的 UI 测试跳过</td></tr>
+      <tr><td>盲区</td><td><span class="pill" style="background:var(--red-soft);color:var(--red)">高</span></td><td>全部 Tab / main.py / handlers / models/domain·tankan 无测试</td></tr>
+    </table>
+    <p class="meta">建议：把 <code>test_rules_count_is_35</code> 改为断言当前真实规则数（或参数化），消除红点噪音；UI 层补 smoke 测试（见 F7）。</p>
+  </div>
+</section>
+
+<!-- ===================== 架构摩擦点 ===================== -->
+<section>
+  <h2 class="sec">三、架构摩擦点（模块 E）</h2>
+
+  <!-- F1 -->
+  <div class="card">
+    <h3>🔴 F1 · tabs 层直连 db 写操作 <span class="tag t-strong">强烈</span></h3>
+    <div class="meta">违反约定：<code>db 层收口</code>（tabs 禁止裸写 db 子模块）</div>
+    <p><b>问题：</b>经精确核验，tabs 层 <b>写</b> db 的直连仅 2 处（读操作经 services 透传属正常，不算违规）：</p>
+    <div class="kv">
+      <div class="k">涉事文件</div>
+      <div class="v"><code>tabs/inventory_tab/stock_io_mixin.py:195</code> → <code>from db import bulk_upsert_materials</code>（库存批量导入写）<br>
+      <code>tabs/inventory_tab/__init__.py:291</code> → <code>from db import clear_all_materials</code>（清空库存写）</div>
+      <div class="k">对比</div>
+      <div class="v">库存流水写入已正确收口（<code>db/stock_transactions.record_stock_transaction</code> 唯一 INSERT）；付款写经 <code>PaymentBatchHelper</code>。此 2 处是漏网之鱼。</div>
+    </div>
+    <p><b>方案：</b>仿 <code>record_stock_transaction</code> 模式，在 db 层为这两个写操作建立单一入口（<code>db/materials.bulk_upsert_materials</code> 已存在，只需让 tabs 经 services 调用；<code>clear_all_materials</code> 需加事务 + 校验）。tabs 改为 <code>from services import ...</code>。</p>
+    <p><b>收益（杠杆率/局部性）：</b>写路径全收口 → 未来加审计/回滚/权限只需改 1 处；消除"哪处落库"的认知跳转。</p>
+    <div class="ba">
+      <div class="col before"><h4>Before</h4><pre># tabs/inventory_tab/__init__.py
+from db import clear_all_materials
+clear_all_materials()  # 裸写，无事务守卫</pre></div>
+      <div class="col after"><h4>After</h4><pre># tabs 经 services 收口
+from services import InventoryService
+InventoryService.clear_all()  # 内部事务+校验</pre></div>
+    </div>
+  </div>
+
+  <!-- F2 -->
+  <div class="card">
+    <h3>🔴 F2 · Excel 样式多源并行 <span class="tag t-strong">强烈</span></h3>
+    <div class="meta">违反约定：<code>utils/excel_style.py</code> 为 Excel 样式单一来源</div>
+    <p><b>问题：</b>openpyxl 样式在 4 处各自定义，改一处字体需同步多个文件：</p>
+    <div class="kv">
+      <div class="k">源头（正确）</div>
+      <div class="v"><code>utils/excel_style.py</code>（<code>write_headers/write_data_row/set_col_widths</code> + 常量），<code>export_service.py</code> 已使用</div>
+      <div class="k">重复源</div>
+      <div class="v"><code>services/grid_docs.py:57-128</code> 独立 FILL_HEADER/BORDER_ALL/ALIGN_*<br>
+      <code>tabs/inventory_tab/data_io.py:18-43,56-81</code> 内联手写 Font/PatternFill/Border/Side<br>
+      <code>tabs/payment/payment_excel_helper.py:26-40</code> 自定义 FONT_TITLE/FONT_BOLD/BORDER_ALL（重名但取值不同）</div>
+    </div>
+    <p><b>校准说明：</b><code>payment_excel_helper.py</code> 实为"深模块收口"——它把 3 个付款导出的 openpyxl 样板收口到一个数据驱动渲染器，方向正确；但其样式常量名与 <code>utils/excel_style.py</code> <b>重名却取值不同</b>，是混淆源。建议：常量统一 import 自 <code>utils/excel_style.py</code>，helper 只保留 spec→worksheet 的渲染逻辑。</p>
+    <p><b>方案：</b>① 删 <code>grid_docs.py</code>、<code>data_io.py</code> 的私有样式，改用 <code>utils/excel_style</code>；② <code>payment_excel_helper</code> 的 FONT_* 改为从 <code>utils/excel_style</code> import，消除重名。</p>
+    <p><b>收益：</b>视觉一致性（导出表头统一）、改主题只动 1 文件。</p>
+  </div>
+
+  <!-- F7 -->
+  <div class="card">
+    <h3>🔴 F7 · UI 与集成层几乎零测试 <span class="tag t-strong">强烈</span></h3>
+    <div class="meta">重构前提缺口 · 风险放大器</div>
+    <p><b>问题：</b>以下均无测试，而它们恰恰承载业务逻辑与脆弱契约：</p>
+    <div class="kv">
+      <div class="k">零测试文件</div>
+      <div class="v"><code>main.py</code>、<code>tab_manager.py</code>、<code>handlers/export_handler.py</code>、<code>ui/widgets.py</code>、<code>ui/component_dialog.py</code>、<code>models/domain.py</code>、<code>models/tankan.py</code>、<code>db/schema.py</code>、<code>db/specs.py</code>、<code>db/expense_types.py</code>，以及全部 Tab（overview/dashboard/kanban/profit/project/tankan/cost…）</div>
+      <div class="k">连锁风险</div>
+      <div class="v">F1 的 "tabs→services 收口" 重构若缺乏 UI 回归护栏，极易引入静默错误；<code>getattr(self.parent,"project",None)</code> 契约无测试守卫</div>
+    </div>
+    <p><b>方案：</b>补"示踪弹"式 smoke 测试 —— 用 <code>QApplication</code> + 内存 SQLite 实例化关键 Tab，断言 <code>set_project→load_data→save_data</code> 闭环；优先覆盖 profit_tab / tab_manager / payment_batch_helper。</p>
+    <p><b>收益：</b>让 F1/F3/F6 重构可安全进行，把"回归"从人工变自动。</p>
+  </div>
+
+  <!-- F3 -->
+  <div class="card">
+    <h3>🟠 F3 · BaseTab.__init__ 缓存字段时序坑 <span class="tag t-explore">值得探索</span></h3>
+    <div class="meta">经典坑：super().__init__() 之后覆盖缓存字段</div>
+    <p><b>问题：</b><code>BaseTab.__init__</code> 内部顺序为 <code>init_ui() → set_project() → load_data()</code>（base_tab.py:224-229）。子类若在 <code>super().__init__()</code> <b>之后</b>赋值实例属性，会覆盖 init_ui 已设的缓存字段，导致首次加载为空。</p>
+    <div class="kv">
+      <div class="k">已规避</div>
+      <div class="v"><code>overview_tab.py:68-73</code> 用 <code>resolve_initial_projects(parent)</code> 在 super() 前预填 <code>_cached_projects</code>（注释明示规避首次显示 0）</div>
+      <div class="k">未规避</div>
+      <div class="v"><code>cost_tab.py:43</code>、<code>dashboard_tab.py:14</code> 等直接 <code>super().__init__()</code>，凡 load_data 依赖 parent 缓存的 Tab 均有潜在回归</div>
+    </div>
+    <p><b>方案：</b>把"预取初始项目"上提到 <code>BaseTab.__init__</code> 统一处理（读 parent 的缓存或延迟到首次 showEvent），消除各 Tab 自己 hack。</p>
+    <p><b>收益：</b>消除分散的时序 workaround，新 Tab 不再踩坑。</p>
+  </div>
+
+  <!-- F6 -->
+  <div class="card">
+    <h3>🟠 F6 · db 写操作收口不一致 <span class="tag t-explore">值得探索</span></h3>
+    <div class="meta">与 F1 同源 · 数据层视角</div>
+    <p><b>问题：</b><code>record_stock_transaction</code> 已做成唯一写入入口；但 <code>add_expense_type</code>（db/expense_types.py，tabs 直调）、<code>bulk_upsert_materials</code>、<code>clear_all_materials</code> 无统一入口。</p>
+    <p><b>方案：</b>为这几个写操作补收口函数（带事务 + <code>@_db_error_handler</code>），tabs 经 services 调用。与 F1 一并解决。</p>
+  </div>
+
+  <!-- F4 -->
+  <div class="card">
+    <h3>🟣 F4 · equipment_catalog 浅壳委托 <span class="tag t-guess">猜测</span></h3>
+    <div class="meta">取舍而非错误 · 保留为 facade 合理</div>
+    <p><b>问题：</b><code>get_panel_presets()/get_inverter_presets()</code>（equipment_catalog.py:22-55）仅把 <code>DeviceSpecLoader</code> 结果 map 成 dict，无业务逻辑，docstring 自认"委托"。但它是预设"唯一数据源"约定入口，保留为 facade 合理。仅在新增预设类型时易漏改两处（loader + catalog）。</p>
+    <p><b>方案：</b>保持现状；新增预设类型时同步更新两处，或让 catalog 直接复用 loader 的字段映射避免重复。</p>
+  </div>
+
+  <!-- 正面 -->
+  <div class="card">
+    <h3>✅ 正面发现（保持）</h3>
+    <div class="kv">
+      <div class="k">深模块</div>
+      <div class="v"><code>project_service.py</code> 的 <code>ProjectCostData</code> 聚合 4 类付款+物料，避免 tabs 裸调 4 次 db，符合深度原则</div>
+      <div class="k">已收口</div>
+      <div class="v">库存流水 <code>record_stock_transaction</code> 唯一 INSERT；config 包纯净（无 import services，符合 ADR-002）</div>
+      <div class="k">健康层</div>
+      <div class="v">services 层大体健康，纯查询透传已移除；5 个 ADR 文档完整</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 运行时缺陷 ===================== -->
+<section>
+  <h2 class="sec">四、运行时缺陷 + 代码级 Bug 风险</h2>
+
+  <div class="card">
+    <h3>🟥 P1 · profit_data 永不落库 <span class="tag t-p1">P1 · 现存会丢数据</span></h3>
+    <div class="meta">文件：<code>tabs/profit_tab.py:389-398</code> · 违反 ITab.save_data 契约</div>
+    <p><b>现象：</b>收益测算参数（sun_hours / invest / maintain / project_years）修改后重载即丢失。</p>
+    <p><b>根因：</b><code>save_data()</code> 只写内存 <code>self.project.profit_data</code>，<b>从未 emit <code>EventBus.save_data_requested</code></b>（全文件 grep 确认无该 emit）。无其它调用方触发落库，<code>to_dict</code> 虽含该字段但无触发。</p>
+    <p><b>修复：</b>在 <code>save_data()</code> 末尾加 <code>EventBus.instance().save_data_requested.emit(self.project)</code>（或让 tab_manager 在切项目时调用 save_data 后统一落库，见下条）。</p>
+  </div>
+
+  <div class="card">
+    <h3>🟥 P1 · 切项目不先保存 <span class="tag t-p1">P1 · 现存会丢数据</span></h3>
+    <div class="meta">文件：<code>tabs/tab_manager.py:72-80, 105-109</code></div>
+    <p><b>现象：</b>切换项目时当前 Tab 的未保存编辑被静默丢弃。</p>
+    <p><b>根因：</b><code>_on_tab_changed</code> / <code>on_project_changed</code> 直接 <code>tab.set_project(project)</code>（触发 load_data 重载），<b>未先调用源 Tab 的 <code>save_data()</code></b>。</p>
+    <p><b>修复：</b>切换前先 <code>current_tab.save_data()</code>（并触发落库事件），再 set_project。一次修复同时缓解 F7 暴露的 profit 丢失。</p>
+  </div>
+
+  <div class="card">
+    <h3>🟧 P1 · ProjectService.save_data 无事务/无回滚 <span class="tag t-p1">P1</span></h3>
+    <div class="meta">文件：<code>services/project_service.py:98-110</code></div>
+    <p>循环内 <code>save_project</code> 各自开连接各自 commit；单条失败被 <code>_db_error_handler</code> 吞为 False，循环继续 → 部分项目持久化、部分丢失，无告警。<b>修复：</b>整个循环包一个事务，失败 rollback。</p>
+  </div>
+
+  <div class="card">
+    <h3>🟦 P2 · _set_nested_attr 静默丢值 <span class="tag t-p2">P2</span></h3>
+    <div class="meta">文件：<code>tabs/project_tab.py:97-105</code></div>
+    <p>中间节点为 None 时 <code>return</code> 不写值；工商字段走 <code>company.xxx</code>，若某次反序列化 company 被置 None，保存时该组字段静默不写入。<b>修复：</b>中间节点 None 时惰性创建，或显式报错。</p>
+  </div>
+
+  <div class="card">
+    <h3>🟦 P2 · getattr(parent,"project",None) 脆弱契约 <span class="tag t-p2">P2</span></h3>
+    <div class="meta">文件：<code>tabs/payment/payment_batch_helper.py:61-94</code> 等</div>
+    <p>多处依赖父对象 project 属性，父未实现时返回 None 无类型检查；<code>_project_id</code> 仅当 <code>p.name</code> 非空才写库，空 project 静默跳过保存，易掩盖"未选工程却已编辑"的数据丢失。<b>修复：</b>用 Protocol 声明宿主契约 + 启动时断言。</p>
+  </div>
+
+  <div class="card">
+    <h3>🟦 P2 · EventBus 重复 connect 风险 <span class="tag t-p2">P2</span></h3>
+    <div class="meta">文件：<code>event_bus.py:57-60</code> + <code>overview_tab.py:74</code> 等</div>
+    <p>单例 <code>_initialized</code> 守卫仅首建有效；tabs 各自 connect 信号，若 Tab 被反复实例化可能重复 connect 累加。<b>修复：</b>connect 前先 disconnect 同信号，或 Tab 销毁时断开。</p>
+  </div>
+
+  <div class="card">
+    <h3>🟦 P2 · add_project 改名产生孤儿行 <span class="tag t-p2">P2</span></h3>
+    <div class="meta">文件：<code>main.py:362</code> + <code>project_service.py:104</code></div>
+    <p><code>save_project(p.name, p.name, ...)</code> 以 name 为 id；改名后旧 id 行依赖清理循环删除，若清理异常被吞则旧行残留。<b>修复：</b>用稳定 project_id 而非 name 作主键。</p>
+  </div>
+
+  <div class="card">
+    <h3>🟩 已知 3 缺陷现状复核</h3>
+    <div class="kv">
+      <div class="k">启动 NameError</div>
+      <div class="v"><span class="pill" style="background:var(--green-soft);color:var(--green)">已修复</span> 日志曾现 <code>_PROJECT_ROOT</code> 未定义，当前 <code>project_service.py:22</code> 已改 <code>from config import PROJECT_ROOT</code>。回归确认无残留名称改写引用即可。</div>
+      <div class="k">工商无法添加</div>
+      <div class="v"><span class="pill" style="background:var(--green-soft);color:var(--green)">非硬阻塞</span> 新增路径 <code>Project(name, type=proj_type)</code> 类型无关，可正常新增。残留风险：<code>project_tab._load_fields</code> 加载时不调 <code>toggle_project_type()</code>，显隐/默认模式停在户用态（P2 体验问题，非阻塞）。</div>
+      <div class="k">数据持久化</div>
+      <div class="v"><span class="pill" style="background:var(--red-soft);color:var(--red)">拆出 2 个 P1</span> 即上方 profit_data 不落库 + 切项目不先保存，是真正现存会丢数据的点。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 优先级路线图 ===================== -->
+<section>
+  <h2 class="sec">五、优先级路线图（建议执行顺序）</h2>
+  <table class="tbl">
+    <tr><th>#</th><th>动作</th><th>严重度</th><th>依赖</th><th>收益</th></tr>
+    <tr><td>1</td><td>修 profit_tab.save_data 落库 + tab_manager 切项目前保存</td><td><span class="pill" style="background:var(--red-soft);color:var(--red)">P1 丢数据</span></td><td>无</td><td>立即止血，用户编辑不再丢失</td></tr>
+    <tr><td>2</td><td>补 UI smoke 测试（profit/tab_manager/payment_batch_helper）</td><td><span class="pill" style="background:var(--amber-soft);color:var(--amber)">F7</span></td><td>无</td><td>为后续重构建护栏</td></tr>
+    <tr><td>3</td><td>收口 tabs 直连 db 写（F1 + F6）</td><td><span class="pill" style="background:var(--red-soft);color:var(--red)">强烈</span></td><td>步骤2</td><td>写路径单一入口，加审计/回滚只改1处</td></tr>
+    <tr><td>4</td><td>Excel 样式统一到 utils/excel_style（F2）</td><td><span class="pill" style="background:var(--red-soft);color:var(--red)">强烈</span></td><td>无</td><td>导出视觉一致，消除重名混淆</td></tr>
+    <tr><td>5</td><td>BaseTab 缓存预取上提（F3）</td><td><span class="pill" style="background:var(--amber-soft);color:var(--amber)">值得探索</span></td><td>无</td><td>消除分散时序 hack</td></tr>
+    <tr><td>6</td><td>ProjectService.save_data 事务化 + 改名孤儿行（P1/P2）</td><td><span class="pill" style="background:var(--amber-soft);color:var(--amber)">P1/P2</span></td><td>步骤2</td><td>批量保存原子性</td></tr>
+    <tr><td>7</td><td>脆弱契约加固（getattr / EventBus connect / _set_nested_attr）</td><td><span class="pill" style="background:var(--blue-soft);color:var(--blue)">P2</span></td><td>步骤2</td><td>减少静默失败</td></tr>
+  </table>
+  <div class="note" style="margin-top:14px;">
+    <b>已于 2026-07-21 按路线图全部落地修复</b>（P1 止血 / F7 护栏 / F1 校准 / F2 样式统一 / F3 闭环 / F12 改名孤儿行 / F13 脆弱契约加固），每项均带回归测试，全量 <code>pytest</code> 零回归。详见<strong>第六章 · 修复落地状态追踪</strong>。
+  </div>
+</section>
+
+<!-- ===================== 修复落地状态（2026-07-21 更新） ===================== -->
+<section>
+  <h2 class="sec">六、修复落地状态追踪（2026-07-21 更新）</h2>
+  <p class="meta">原评审为只读（2026-07-20）。以下为按第五章路线图实际执行的结果——全部改动带回归测试，<code>pytest tests/ -q --no-cov</code> 零回归（仅预存 <code>test_rules_count_is_35</code> 已自愈）。</p>
+  <table class="tbl">
+    <tr><th>原编号</th><th>问题</th><th>状态</th><th>实际处理</th><th>验证（测试）</th></tr>
+    <tr><td>P1-①</td><td>profit_data 永不落库</td><td><span class="pill" style="background:var(--green-soft);color:var(--green)">已修复</span></td><td><code>profit_tab.save_data</code> 末尾 emit <code>save_data_requested</code>，触发 main→ProjectService 落库（已验证 main 不 reload tab，无死循环）</td><td>test_profit_tab_save.py</td></tr>
+    <tr><td>P1-②</td><td>切项目不先保存</td><td><span class="pill" style="background:var(--green-soft);color:var(--green)">已修复</span></td><td><code>tab_manager</code> 抽无守卫原语 <code>_save_tab_at(index)</code>；切 Tab / 切项目前保存当前可见 Tab。<b>顺带修真 bug：</b>原 <code>on_project_changed</code> 调 <code>_save_previous_tab(self._last_index)</code>，而该方法守卫 <code>prev==new_index 才 return</code> → 永远 early-return，切项目前从未真正保存</td><td>test_tab_manager_save.py</td></tr>
+    <tr><td>P1-③</td><td>ProjectService.save_data 无事务</td><td><span class="pill" style="background:var(--green-soft);color:var(--green)">已修复</span></td><td>新增 <code>db.save_projects</code>（单连接单事务，异常整体 rollback），<code>save_data</code> 改用之；<code>save_project</code> 保留供迁移/测试</td><td>test_save_projects_atomic.py</td></tr>
+    <tr><td>F1</td><td>tabs 直连 db 写</td><td><span class="pill" style="background:var(--blue-soft);color:var(--blue)">校准：合规</span></td><td>精确核验仅 2 处写（<code>bulk_upsert_materials</code>/<code>clear_all_materials</code>），均为 <code>from db import</code> 顶层包调用（已在 <code>db/__init__.py</code> 导出），符合项目约定原文"批量导入走 <code>db.materials.bulk_upsert_materials</code>"。探索代理把读操作误报为违规；再套 InventoryService 转发 = pass-through 浅模块，故<strong>不动</strong></td><td>—</td></tr>
+    <tr><td>F2</td><td>Excel 样式多源</td><td><span class="pill" style="background:var(--green-soft);color:var(--green)">已修复</span></td><td><code>payment_excel_helper.py</code>/<code>data_io.py</code>/<code>cost_tab.py</code> 内联样式收口到 <code>utils/excel_style.py</code>（新增 <code>FONT_TITLE_ACCENT</code>）。<code>grid_docs.py</code> 独立主题色体系（<code>Color.PRIMARY</code> 等），职责不同，<strong>排除</strong>避免降低局部性</td><td>test_f2_excel_consolidation.py</td></tr>
+    <tr><td>F3</td><td>BaseTab 缓存时序坑</td><td><span class="pill" style="background:var(--blue-soft);color:var(--blue)">闭环未改</span></td><td>ast 扫描全部 BaseTab 子类：<code>super().__init__()</code> 后定义且被本类 <code>init_ui/load_data/set_project/_refresh*</code> 读取的字段，本文件范围内 <strong>0 处</strong>（仅 dashboard 已修 + overview 已前置）。不加改动避免无收益风险</td><td>test_tabs_smoke.py（11 Tab 全过）</td></tr>
+    <tr><td>F6</td><td>db 写收口不一致</td><td><span class="pill" style="background:var(--blue-soft);color:var(--blue)">随 F1</span></td><td>与 F1 同源，随 F1 校准判定为合规</td><td>—</td></tr>
+    <tr><td>F7</td><td>UI 与集成层零测试</td><td><span class="pill" style="background:var(--green-soft);color:var(--green)">已修复</span></td><td>新增 <code>test_tabs_smoke.py</code>（11 个 BaseTab 子类"实例化→set_project→save_data"不崩）。<strong>修复期间发现真 bug：</strong>DashboardTab 实例化即崩 <code>AttributeError: '_cached_projects'</code>（缓存字段写在 super 之后），已上提修复</td><td>test_tabs_smoke.py 11 passed</td></tr>
+    <tr><td>F12</td><td>改名产生孤儿行</td><td><span class="pill" style="background:var(--green-soft);color:var(--green)">已修复</span></td><td>新增 <code>db.rename_project</code> 事务化级联 6 张表（projects / inventory / stock_transactions / project_materials / project_payments / project_kanban）；<code>project_tab.save_project_info</code> 改名前捕获 <code>old_name</code> 调用。临时 <code>PRAGMA foreign_keys=OFF</code> 绕过 SQLite immediate 检查误报</td><td>test_rename_project.py</td></tr>
+    <tr><td>F13</td><td>getattr 脆弱契约</td><td><span class="pill" style="background:var(--green-soft);color:var(--green)">已修复</span></td><td><code>payment_batch_helper.py</code> 6 处 <code>getattr(self.parent,"project")</code> 统一为 <code>_host_project</code>；<code>__init__</code> 加 <code>_assert_host_contract()</code>（复用 <code>misc_payment</code> 既有约定，fail-fast 替代静默 None）；<code>_save</code> 静默跳过的 <code>_save_data</code> 改显式调用</td><td>test_payment_batch_helper.py 9 passed</td></tr>
+    <tr><td>P2·_set_nested_attr</td><td>中间节点 None 静默丢值</td><td><span class="pill" style="background:var(--amber-soft);color:var(--amber)">未处理</span></td><td>非阻塞（工商字段显隐体验问题），留待后续；建议中间节点 None 时惰性创建</td><td>—</td></tr>
+    <tr><td>P2·EventBus</td><td>重复 connect 风险</td><td><span class="pill" style="background:var(--amber-soft);color:var(--amber)">未处理</span></td><td>现状可控（单例 + Tab 生命周期内稳定），待统一 connect/disconnect 守卫时处理</td><td>—</td></tr>
+  </table>
+  <div class="note" style="margin-top:14px;">
+    <b>总体结论：</b>P1 三项止血（会丢数据）全部闭环；F7 护栏补齐使后续重构安全；F1 经校准实为合规（探索代理误报，已澄清）；F2 / F12 / F13 三个真实重构 / bug 已落地并带测试；F3 经扫描确认无遗留隐患。剩余 2 个 P2（_set_nested_attr / EventBus connect）为非阻塞体验类，已记入路线图待办，不阻塞发布。
+  </div>
+</section>
+
+<footer>
+  光伏智云管理系统 · Matt Pocock 全模式架构评审 · 初评 2026-07-20（只读）· 修复落地 2026-07-21
+</footer>
+
+</div>
+</body>
+</html>

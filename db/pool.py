@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 数据库连接管理 — 单连接管理器（桌面单用户应用）
 
@@ -17,10 +16,11 @@ import logging
 from contextlib import contextmanager
 from typing import Optional, Dict, Any, Generator
 
+from config import PROJECT_ROOT, DB_NAME
+
 logger = logging.getLogger(__name__)
 
-_PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(_PROJECT_DIR, "pv_data.db")
+DB_PATH = os.path.join(PROJECT_ROOT, DB_NAME)
 
 _conn: Optional[sqlite3.Connection] = None
 _db_initialized: bool = False
@@ -110,12 +110,16 @@ def init_database():
 def _init_database():
     """首次连接时初始化数据库表并迁移旧数据"""
     from db.schema import init_tables, migrate_from_old_format
+    from db.project_payments import migrate_all_project_payments
     conn = _get_connection()
     cursor = conn.cursor()
     init_tables(cursor)
     conn.commit()
     # migrate_from_old_format 不传参时自动使用模块级连接
     migrate_from_old_format()
+    # 付款 blob → 独立表迁移须在旧数据导入之后执行（旧 projects.json 此时才入表），
+    # 按项目幂等，可重复安全调用。
+    migrate_all_project_payments()
 
 
 # ─── 兼容层 — 旧版 _state API ─────────────────────────────

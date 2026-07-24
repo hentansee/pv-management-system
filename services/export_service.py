@@ -55,6 +55,20 @@ def _ensure_dirs(path: str) -> bool:
     return True
 
 
+def _format_status(p) -> str:
+    """统一项目三态状态文字（已完成 / 进行中 / 未开始）。
+
+    消除 export_projects_excel 与 export_statistics_report 中
+    重复的三态判断逻辑，作为单一来源。
+    """
+    info = getattr(p, 'progress_info', None)
+    if info and info.is_completed:
+        return "已完成"
+    if info and info.is_progress:
+        return "进行中"
+    return "未开始"
+
+
 # ──────────────────────────────────────────────────────────────────
 
 
@@ -196,34 +210,26 @@ def export_projects_excel(projects: List, path: str) -> Tuple[bool, str]:
     if not ok:
         return False, "请安装 openpyxl：pip install openpyxl"
     import openpyxl
-    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from utils.excel_style import (
+        write_headers, write_data_row, set_col_widths,
+        FONT_HEADER_WHITE, ALIGN_CENTER, BORDER_THIN,
+    )
 
     _ensure_dirs(path)
     try:
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.title = "项目汇总"
-        hf = PatternFill("solid", fgColor="4472C4")
-        hfont = Font(bold=True, color="FFFFFF", size=11)
-        thin = Side(style="thin")
-        bd = Border(left=thin, right=thin, top=thin, bottom=thin)
         headers = ["项目名称", "类型", "模式", "装机容量(kW)", "踏勘类型", "状态"]
-        for col, h in enumerate(headers, 1):
-            c = ws.cell(row=1, column=col, value=h)
-            c.font = hfont
-            c.fill = hf
-            c.alignment = Alignment(horizontal="center")
-            c.border = bd
+        write_headers(ws, 1, headers, font=FONT_HEADER_WHITE)
         for i, p in enumerate(projects, 2):
-            vals = [
+            row_data = [
                 p.name, p.type, p.mode, p.kw,
                 p.tankan.survey_type if p.tankan else "",
-                "已完成" if p.is_completed else "进行中" if p.is_progress else "未开始",
+                _format_status(p),
             ]
-            for col, val in enumerate(vals, 1):
-                c = ws.cell(row=i, column=col, value=val)
-                c.border = bd
-                c.alignment = Alignment(horizontal="center")
+            write_data_row(ws, i, row_data, alignment=ALIGN_CENTER, border=BORDER_THIN)
+        set_col_widths(ws, {'A': 20, 'B': 12, 'C': 14, 'D': 14, 'E': 12, 'F': 10})
         wb.save(path)
         logger.info(f"项目汇总已导出: {path}")
         return True, "项目汇总导出成功"
@@ -243,29 +249,32 @@ def export_statistics_report(projects: List, path: str) -> Tuple[bool, str]:
 
     _ensure_dirs(path)
     try:
-        from utils import get_excel_styles, apply_header_style, apply_data_row, set_col_widths
+        from utils.excel_style import (
+            write_headers, write_data_row, set_col_widths,
+            FONT_HEADER_WHITE, ALIGN_LEFT,
+        )
 
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.title = "统计分析"
-        styles = get_excel_styles()
 
         headers = ["项目名称", "类型", "模式", "装机容量(kW)", "状态",
                    "踏勘类型", "设备品牌", "设备型号"]
-        apply_header_style(ws, headers, styles=styles)
+        write_headers(ws, 1, headers, font=FONT_HEADER_WHITE)
 
         for i, p in enumerate(projects, 2):
             dev = getattr(p, 'device', None) or None
             row_data = [
                 p.name, p.type, p.mode, p.kw,
-                "已完成" if p.is_completed else "进行中" if p.is_progress else "未开始",
+                _format_status(p),
                 p.tankan.survey_type if p.tankan and hasattr(p.tankan, 'survey_type') else "",
                 dev.pv_brand if dev and hasattr(dev, 'pv_brand') else "",
                 dev.pv_model if dev and hasattr(dev, 'pv_model') else "",
             ]
-            apply_data_row(ws, i, row_data, styles)
+            write_data_row(ws, i, row_data, alignment=ALIGN_LEFT)
 
-        set_col_widths(ws, [20, 10, 12, 12, 10, 12, 12, 20])
+        set_col_widths(ws, {'A': 20, 'B': 10, 'C': 12, 'D': 12,
+                            'E': 10, 'F': 12, 'G': 12, 'H': 20})
         wb.save(path)
         logger.info(f"统计分析报表已导出: {path}")
         return True, "统计分析报表导出成功"
@@ -276,6 +285,42 @@ def export_statistics_report(projects: List, path: str) -> Tuple[bool, str]:
 
 # ===== 调度器 =====
 
+def export_grid_docs(project, output_dir: str) -> Tuple[bool, str]:
+    """批量生成并网报批文档（设备清单/电网登记表/调试交接）到指定目录
+
+    Args:
+        project: 本系统 Project 实例
+        output_dir: 输出目录
+
+    Returns:
+        (success, message)
+    """
+    ok, lib = _ensure_library([
+        ("openpyxl", "openpyxl", None),
+        ("docx", "docx", None),
+    ])
+    if not ok:
+        return False, "请安装 openpyxl 和 python-docx：pip install openpyxl python-docx"
+
+    _ensure_dirs(output_dir)
+    try:
+        from services.grid_docs import generate_grid_docs
+        results = generate_grid_docs(project, output_dir)
+        failed = [k for k, v in results.items()
+                  if isinstance(v, str) and v.startswith("[失败]")]
+        if failed:
+            detail = "; ".join(f"{k}: {v}" for k, v in results.items()
+                                if isinstance(v, str) and v.startswith("[失败]"))
+            logger.error(f"并网文档部分生成失败: {detail}")
+            return False, f"部分文档生成失败：{detail}"
+        names = "、".join(results.keys())
+        logger.info(f"并网文档已生成: {names} -> {output_dir}")
+        return True, f"并网报批文档已生成：{names}\n保存目录：{output_dir}"
+    except Exception as e:
+        logger.error(f"并网文档生成失败: {e}", exc_info=True)
+        return False, f"并网文档生成失败：{str(e)}"
+
+
 EXPORT_HANDLERS = {
     'full_report':     export_full_report,
     'pdf_report':      export_pdf_report,
@@ -283,4 +328,42 @@ EXPORT_HANDLERS = {
     'profit_report':   export_profit_report,
     'projects_excel':  export_projects_excel,
     'statistics_report': export_statistics_report,
+    'grid_docs':      export_grid_docs,
 }
+# ===== 概览导出（HTML + PNG + 腾讯文档） =====
+
+
+def _build_overview_data(projects):
+    """从 Project 列表构建 projects_data dict"""
+    from services.overview_export import build_overview_data as _bod
+    return _bod(projects)
+
+
+def export_overview_html(projects, path: str) -> Tuple[bool, str]:
+    """导出全局项目概览 HTML"""
+    from services.overview_export import generate_overview_html
+    _ensure_dirs(path)
+    try:
+        data = _build_overview_data(projects)
+        generate_overview_html(data, path)
+        logger.info(f"概览 HTML 已导出: {path}")
+        return True, f"概览 HTML 已保存：\n{path}"
+    except Exception as e:
+        logger.error(f"概览 HTML 导出失败: {e}", exc_info=True)
+        return False, f"概览 HTML 导出失败：{str(e)}"
+
+
+def export_overview_png(projects, path: str) -> Tuple[bool, str]:
+    """导出全局项目概览 PNG 长图"""
+    from services.overview_export import generate_overview_png
+    _ensure_dirs(path)
+    try:
+        data = _build_overview_data(projects)
+        generate_overview_png(data, path)
+        logger.info(f"概览 PNG 已导出: {path}")
+        return True, f"概览 PNG 已保存：\n{path}"
+    except RuntimeError as e:
+        return False, str(e)
+    except Exception as e:
+        logger.error(f"概览 PNG 导出失败: {e}", exc_info=True)
+        return False, f"概览 PNG 导出失败：{str(e)}"

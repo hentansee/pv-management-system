@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>光伏智云管理系统 — 改进前后 Delta 报告</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --border: #334155;
+    --text: #e2e8f0; --dim: #94a3b8;
+    --green: #16a34a; --red: #dc2626; --yellow: #ca8a04; --blue: #6366f1;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+         background: var(--bg); color: var(--text); line-height: 1.6; }
+  .header { background: linear-gradient(135deg, #1e293b, #0f172a);
+            padding: 32px 48px; border-bottom: 2px solid var(--border); }
+  .header h1 { font-size: 24px; font-weight: 700; }
+  .header .sub { color: var(--dim); margin-top: 6px; font-size: 13px; }
+  .container { max-width: 900px; margin: 0 auto; padding: 24px 48px; }
+
+  .stat-row { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+  .stat-box { flex: 1; min-width: 120px; background: var(--card); border: 1px solid var(--border);
+               border-radius: 8px; padding: 16px; text-align: center; }
+  .stat-box .val { font-size: 28px; font-weight: 700; }
+  .stat-box .lbl { font-size: 11px; color: var(--dim); margin-top: 2px; }
+  .val-up { color: var(--green); } .val-down { color: var(--red); }
+  .val-neutral { color: var(--text); } .val-green { color: var(--green); }
+
+  .section { margin-bottom: 28px; }
+  .section h2 { font-size: 18px; font-weight: 600; margin-bottom: 12px;
+                padding-bottom: 6px; border-bottom: 2px solid var(--border); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+  th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--dim); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+
+  .bar-wrapper { height: 20px; background: #1e293b; border-radius: 10px; overflow: hidden; margin: 8px 0; }
+  .bar-fill { height: 100%; text-align: center; line-height: 20px; font-size: 11px; font-weight: 600; }
+  .bar-improved { background: linear-gradient(90deg, #16a34a, #22c55e); }
+  .bar-remaining { background: linear-gradient(90deg, #dc2626, #ef4444); }
+
+  .card { background: var(--card); border: 1px solid var(--border);
+          border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+  .card .tag { display: inline-block; font-size: 10px; font-weight: 600; padding: 1px 6px;
+               border-radius: 3px; margin-right: 6px; }
+  .tag-done { background: #052e16; color: #bbf7d0; }
+  .tag-todo { background: #450a0a; color: #fca5a5; }
+  .tag-partial { background: #422006; color: #fde68a; }
+  .footer { text-align: center; padding: 20px; color: var(--dim); font-size: 11px; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📊 光伏智云管理系统 — 改进前后 Delta 报告</h1>
+  <div class="sub">2026-07-19 全天改进汇总 | 方法: Matt Pocock 模块 E (架构优化)</div>
+</div>
+
+<div class="container">
+
+<!-- Summary Stats -->
+<div class="stat-row">
+  <div class="stat-box"><div class="val val-green">622</div><div class="lbl">测试通过</div></div>
+  <div class="stat-box"><div class="val val-up">7</div><div class="lbl">P0/P1 修复项</div></div>
+  <div class="stat-box"><div class="val val-down">58</div><div class="lbl">核心 DB 减行</div></div>
+  <div class="stat-box"><div class="val val-green">20</div><div class="lbl">装饰器应用数</div></div>
+  <div class="stat-box"><div class="val val-down">160</div><div class="lbl">死代码清除行</div></div>
+  <div class="stat-box"><div class="val val-neutral">+14</div><div class="lbl">新增测试</div></div>
+</div>
+
+<!-- Section 1: What was done -->
+<div class="section">
+<h2>✅ 今日完成修复一览</h2>
+<table>
+<tr><th>#</th><th>问题</th><th>等级</th><th>文件</th><th>状态</th></tr>
+<tr><td>1</td><td>storage/ 死代码 160 行</td><td>🔴 P0</td><td><code>storage/*</code></td><td><span class="tag tag-done">已删除</span></td></tr>
+<tr><td>2</td><td>test_project_service 用生产数据库</td><td>🔴 P0</td><td><code>tests/test_project_service.py</code></td><td><span class="tag tag-done">已修复</span></td></tr>
+<tr><td>3</td><td>DB 异常吞没 32 处</td><td>🔴 P0</td><td><code>db/_error.py</code> + 5 模块</td><td><span class="tag tag-partial">20/32 已覆盖</span></td></tr>
+<tr><td>4</td><td>backup/restore 零测试</td><td>🔴 P0</td><td><code>tests/test_project_service.py</code></td><td><span class="tag tag-done">+4 测试</span></td></tr>
+<tr><td>5</td><td>ProjectService 透传方法</td><td>🟠 P1</td><td><code>services/project_service.py</code></td><td><span class="tag tag-done">删除 4 个</span></td></tr>
+<tr><td>6</td><td>test_db_pool 重复类</td><td>🟠 P1</td><td><code>tests/test_db_pool.py</code></td><td><span class="tag tag-done">已合并</span></td></tr>
+<tr><td>7</td><td>check_database_integrity Bug</td><td>🟠 P1</td><td><code>services/project_service.py</code></td><td><span class="tag tag-done">已修复</span></td></tr>
+</table>
+</div>
+
+<!-- Section 2: Size Changes -->
+<div class="section">
+<h2>📏 模块大小变化</h2>
+<table>
+<tr><th>文件</th><th>Before</th><th>After</th><th>Delta</th></tr>
+<tr><td><code>db/projects.py</code></td><td>87</td><td>69</td><td class="val-down">-18 (-21%)</td></tr>
+<tr><td><code>db/materials.py</code></td><td>225</td><td>201</td><td class="val-down">-24 (-11%)</td></tr>
+<tr><td><code>db/expense_types.py</code></td><td>43</td><td>38</td><td class="val-down">-5 (-12%)</td></tr>
+<tr><td><code>db/project_materials.py</code></td><td>287</td><td>276</td><td class="val-down">-11 (-4%)</td></tr>
+<tr><td><code>storage/file_storage.py</code></td><td>160</td><td>0</td><td class="val-down">-160 (已删除)</td></tr>
+<tr><td><code>db/_error.py</code></td><td>—</td><td>36</td><td class="val-up">+36 (新增)</td></tr>
+<tr><td><code>docs/*delta*.html</code></td><td>—</td><td>存在</td><td class="val-up">+1 (新增报告)</td></tr>
+</table>
+</div>
+
+<!-- Section 3: Code Quality -->
+<div class="section">
+<h2>🏗️ 代码质量改进</h2>
+
+<div class="card">
+  <div class="tag tag-done">装饰器应用</div>
+  <strong>@_db_error_handler 覆盖情况</strong>
+  <div class="bar-wrapper" style="margin-top:8px">
+    <div class="bar-fill bar-improved" style="width:62%">20 处已改造 (62%)</div>
+  </div>
+  <p style="margin-top:4px;font-size:12px;color:var(--dim);">
+    当前 5 文件中 20 处函数已用装饰器。剩余 12 处（含业务校验的写入操作）。
+  </p>
+</div>
+
+<div class="card">
+  <div class="tag tag-todo">剩余 12 处</div>
+  <strong>未改造的 except Exception</strong>
+  <table>
+    <tr><th>文件</th><th>数量</th><th>说明</th></tr>
+    <tr><td><code>db/specs.py</code></td><td>6</td><td>已导入了装饰器，但函数未配装饰器</td></tr>
+    <tr><td><code>db/project_payments.py</code></td><td>4</td><td>含写入逻辑，需人工审查</td></tr>
+    <tr><td><code>db/project_materials.py</code></td><td>4</td><td>含库存调整业务逻辑</td></tr>
+    <tr><td><code>db/materials.py</code></td><td>2</td><td><code>update_material / reduce/add_stock</code></td></tr>
+    <tr><td><code>db/pool.py</code></td><td>3</td><td>基础设施层，特殊处理</td></tr>
+  </table>
+</div>
+</div>
+
+<!-- Section 4: Test Delta -->
+<div class="section">
+<h2>🧪 测试改进</h2>
+<table>
+<tr><th>指标</th><th>Before</th><th>After</th></tr>
+<tr><td>测试通过</td><td>620</td><td class="val-green"><strong>622</strong></td></tr>
+<tr><td>测试跳过</td><td>12</td><td>12</td></tr>
+<tr><td>运行时长</td><td>~24s</td><td>~11s</td></tr>
+<tr><td>test_project_service.py</td><td>11 测试 (用生产 DB)</td><td><strong>16 测试</strong> (用 temp_db ✅)</td></tr>
+<tr><td>test_project_payments.py</td><td>11</td><td>11</td></tr>
+<tr><td>TestExcelStyles</td><td>存在</td><td>已删除</td></tr>
+<tr><td>TestPoolStatistics 重复</td><td>2 个类</td><td><strong>1 个类</strong></td></tr>
+</table>
+
+<div class="bar-wrapper" style="margin-top:12px">
+  <div class="bar-fill bar-improved" style="width:100%">622/622 passed (100%)</div>
+</div>
+</div>
+
+<!-- Section 5: Remaining -->
+<div class="section">
+<h2>📋 剩余工作</h2>
+
+<div class="card">
+  <span class="tag tag-partial">P1</span>
+  <strong>拓展装饰器到 specs.py(6) + project_payments.py(4)</strong>
+  <p style="font-size:12px;color:var(--dim);margin-top:4px;">
+    6 处改造后可减少至 19 处。<code>db/specs.py</code> 已导入了装饰器但函数未标。
+  </p>
+</div>
+
+<div class="card">
+  <span class="tag tag-partial">P2</span>
+  <strong>ExportService 模板方法抽取</strong>
+  <p style="font-size:12px;color:var(--dim);margin-top:4px;">
+    7 个导出函数共享相同的 _ensure_library + _ensure_dirs + try/except 模板。
+  </p>
+</div>
+
+<div class="card">
+  <span class="tag tag-partial">P2</span>
+  <strong>58 个文件去除编码声明</strong>
+  <p style="font-size:12px;color:var(--dim);margin-top:4px;">
+    <code># -*- coding: utf-8 -*-</code> 在 Python 3 下纯属冗余。db/ 目录中仍有 9 个文件保留。
+  </p>
+</div>
+
+<div class="card">
+  <span class="tag tag-todo">P2</span>
+  <strong>硬编码颜色值 150+ 处</strong>
+  <p style="font-size:12px;color:var(--dim);margin-top:4px;">
+    颜色值散落在 10+ 个 Tab 文件中，缺乏统一主题管理。
+  </p>
+</div>
+
+</div>
+
+<div class="footer">
+  光伏智云管理系统 · 改进对比报告 · 2026-07-19 · 方法: Matt Pocock 工程方法论
+</div>
+
+</div>
+</body>
+</html>

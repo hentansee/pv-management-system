@@ -1,5 +1,4 @@
-﻿# -*- coding: utf-8 -*-
-"""
+﻿"""
 安全删除模块测试 - test_delete_safety.py
 
 测试覆盖：

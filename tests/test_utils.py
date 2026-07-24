@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 通用工具函数测试 — test_utils.py
 
@@ -20,13 +19,11 @@ import json
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from utils import (
-    generate_id, format_date, ensure_dir, format_number, format_currency,
+    generate_id, ensure_dir, format_number,
     get_file_size, is_valid_file, safe_get, clamp, parse_float, parse_int,
-    remove_invalid_chars, get_relative_path, merge_dicts, deep_merge_dicts,
-    get_nested_value,
+    remove_invalid_chars, get_relative_path,
     is_id_card_valid, is_bank_card_valid,
     save_json_data, load_json_data,
-    build_panel_presets, format_panel_display,
 )
 
 
@@ -51,19 +48,6 @@ class TestGenerateId:
         assert result.startswith("id_")
 
 
-class TestFormatDate:
-    """日期格式化测试"""
-
-    def test_valid_date(self):
-        assert format_date("2026-06-17 10:30:00") == "2026年06月17日"
-
-    def test_invalid_date_returns_original(self):
-        assert format_date("not_a_date") == "not_a_date"
-
-    def test_empty_string(self):
-        assert format_date("") == ""
-
-
 class TestFormatNumber:
     """数字格式化测试"""
 
@@ -78,22 +62,6 @@ class TestFormatNumber:
 
     def test_zero(self):
         assert format_number(0.0) == "0.00"
-
-
-class TestFormatCurrency:
-    """金额格式化测试"""
-
-    def test_basic(self):
-        assert "¥" in format_currency(1234.56)
-        assert "1,234.56" in format_currency(1234.56)
-
-    def test_zero(self):
-        assert format_currency(0) == "¥ 0.00"
-
-    def test_large_number(self):
-        result = format_currency(1234567.89)
-        assert "¥" in result
-        assert "1,234,567.89" in result
 
 
 class TestFileUtils:
@@ -208,57 +176,6 @@ class TestRemoveInvalidChars:
         assert remove_invalid_chars(r'\/:*?"<>|') == "_________"
 
 
-class TestMergeDicts:
-    """字典合并测试"""
-
-    def test_merge_two_dicts(self):
-        result = merge_dicts({"a": 1}, {"b": 2})
-        assert result == {"a": 1, "b": 2}
-
-    def test_later_overwrites_earlier(self):
-        result = merge_dicts({"a": 1}, {"a": 2})
-        assert result["a"] == 2
-
-    def test_multiple_dicts(self):
-        result = merge_dicts({"a": 1}, {"b": 2}, {"c": 3})
-        assert result == {"a": 1, "b": 2, "c": 3}
-
-
-class TestDeepMergeDicts:
-    """深度合并测试"""
-
-    def test_simple_merge(self):
-        result = deep_merge_dicts({"a": 1}, {"b": 2})
-        assert result == {"a": 1, "b": 2}
-
-    def test_nested_merge(self):
-        d1 = {"config": {"host": "localhost", "port": 8080}}
-        d2 = {"config": {"port": 9090, "debug": True}}
-        result = deep_merge_dicts(d1, d2)
-        assert result["config"]["host"] == "localhost"
-        assert result["config"]["port"] == 9090
-        assert result["config"]["debug"] is True
-
-
-class TestGetNestedValue:
-    """嵌套字典取值测试"""
-
-    def test_simple_path(self):
-        data = {"a": {"b": {"c": 42}}}
-        assert get_nested_value(data, "a.b.c") == 42
-
-    def test_missing_key_returns_default(self):
-        data = {"a": {"b": 1}}
-        assert get_nested_value(data, "a.x.y") is None
-
-    def test_custom_default(self):
-        data = {"a": 1}
-        assert get_nested_value(data, "x.y.z", "N/A") == "N/A"
-
-    def test_direct_key(self):
-        assert get_nested_value({"name": "test"}, "name") == "test"
-
-
 # ====================== 2. 校验工具 ======================
 
 class TestIdCardValidation:
@@ -330,46 +247,8 @@ class TestJsonOperations:
         assert save_json_data("/:/invalid_path.json", {}) is False
 
 
-# ====================== 4. Excel 样式 ======================
-
-class TestExcelStyles:
-    """Excel 样式工具测试"""
-
-    def test_get_excel_styles_returns_dict(self):
-        from utils import get_excel_styles
-        styles = get_excel_styles()
-        assert isinstance(styles, dict)
-        assert "header_font" in styles
-        assert "header_fill" in styles
-        assert "thin_border" in styles
-        assert "center_align" in styles
-
-
-# ====================== 5. 组件预设 ======================
-
-class TestPanelPresets:
-    """组件预设测试"""
-
-    def test_build_panel_presets_returns_list(self):
-        presets = build_panel_presets()
-        assert isinstance(presets, list)
-        if presets:
-            panel = presets[0]
-            assert "manufacturer" in panel
-            assert "model" in panel
-            assert "power" in panel
-            assert "length" in panel
-            assert "width" in panel
-
-    def test_format_panel_display(self):
-        panel = {"manufacturer": "隆基", "model": "LR7-72HGD", "power": 700}
-        result = format_panel_display(panel)
-        assert "隆基" in result
-        assert "700W" in result
-
-    def test_format_panel_display_invalid(self):
-        result = format_panel_display("not_a_dict")
-        assert result == "not_a_dict"
+# 注：组件预设测试（build_panel_presets/format_panel_display）已随 FP-E2 转发壳
+# 删除迁移到 tests/test_equipment_catalog.py（覆盖 services.equipment_catalog 唯一实现）。
 
 
 # ====================== 6. 辅助工具 ======================

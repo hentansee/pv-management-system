@@ -3,7 +3,7 @@
 验证:
 1. ITab 抽象接口定义完整性
 2. 抽象方法强制实现（未实现则实例化失败）
-3. 所有 9 个 Tab 的接口一致性
+3. 所有 8 个 Tab 的接口一致性
 4. BaseTab 默认行为（layout / project / set_project → load_data）
 5. 类型标注
 6. _QABCMeta ABC 注册表正确初始化 (issubclass / isinstance)
@@ -134,14 +134,14 @@ class TestAbstractEnforcement:
 # 3. 所有 9 个 Tab 的接口一致性
 # ======================================================================
 TABS = [
-    ("dashboard_tab", "DashboardTab"),
     ("device_tab", "DeviceTab"),
     ("file_tab", "FileTab"),
     ("inventory_tab", "InventoryTab"),
+    ("kanban_tab", "KanbanTab"),
+    ("overview_tab", "OverviewTab"),
     ("payment_tab", "PaymentTab"),
     ("profit_tab", "ProfitTab"),
     ("project_tab", "ProjectTab"),
-    ("report_tab", "ReportTab"),
     ("tankan_tab", "TankanTab"),
 ]
 

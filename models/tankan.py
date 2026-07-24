@@ -35,9 +35,19 @@ class SiteData:
     panel_length: float = 2.384
     panel_width: float = 1.303
     panel_power: int = 700
+    # 逆变器参数（Phase 2：从光伏管理系统提取「选型联动」能力，目标此前 UI 无逆变器选择器）
+    inverter_model: str = ""
+    inverter_power: float = 0.0
+    inverter_max_dc_voltage: float = 0.0
+    inverter_mppt_count: int = 0
+    inverter_efficiency: float = 0.0
     # 测算结果（自动计算）
     calc_panel_count: int = 0
     calc_total_power: float = 0.0
+    # 排布图缓存字段（须是 dataclass 字段，否则 asdict 不序列化）
+    _layout_rows: int = 0
+    _layout_cols: int = 0
+    _layout_actual_count: int = 0
 
 
 def _make_default_site(name="场地1"):
@@ -68,6 +78,16 @@ class TankanData:
     panel_count: int = 0
     panel_spec: str = ""
     install_power: float = 0.0
+    # 户用组件/逆变器选型（接设备参数库，与工商模式一致）
+    panel_model: str = ""
+    panel_length: float = 0.0
+    panel_width: float = 0.0
+    panel_power: int = 0
+    inverter_model: str = ""
+    inverter_power: float = 0.0
+    inverter_max_dc_voltage: float = 0.0
+    inverter_mppt_count: int = 0
+    inverter_efficiency: float = 0.0
     roof_type_detail: str = ""
     roof_panel_type: str = ""
     roof_length: float = 0.0

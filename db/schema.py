@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 数据库表结构初始化与数据迁移
 """
@@ -6,6 +5,7 @@ import os
 import json
 import sqlite3
 import logging
+import re
 from datetime import datetime
 
 from db.pool import DB_PATH
@@ -119,6 +119,39 @@ def init_tables(cursor):
             sort_order INTEGER DEFAULT 0
         )
     ''')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS project_kanban (
+            project_name TEXT PRIMARY KEY,
+            data TEXT NOT NULL
+        )
+    ''')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS project_payments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_id TEXT NOT NULL,
+            payment_type TEXT NOT NULL,
+            batch_name TEXT DEFAULT '',
+            ratio REAL DEFAULT 0,
+            paid_amount REAL DEFAULT 0,
+            amount REAL DEFAULT 0,
+            expense_type TEXT DEFAULT '',
+            pay_date TEXT DEFAULT '',
+            remark TEXT DEFAULT '',
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+        )
+    ''')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_pp_project_type ON project_payments(project_id, payment_type)')
+
+    # 索引
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_stock_transactions_material_code ON stock_transactions(material_code)')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_stock_transactions_project_id ON stock_transactions(project_id)')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_stock_transactions_time ON stock_transactions(time)')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_stock_transactions_code_time ON stock_transactions(material_code, time)')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_materials_name ON materials(name)')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_materials_category ON materials(category)')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_project_materials_project_id ON project_materials(project_id)')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_inv_history_code ON inv_history(code)')
 
     # 初始化默认杂项费用类型
     _seed_expense_types(cursor)
@@ -134,11 +167,22 @@ def init_tables(cursor):
     # 统一列名：将旧版 stock_transactions.project 重命名为 project_id
     _migrate_rename_column(cursor, "stock_transactions", "project", "project_id")
 
+    # 付款记录 JSON blob → 独立表迁移已在 db.pool._init_database 中
+    # 于旧数据导入之后统一处理（见 db.project_payments.migrate_all_project_payments）
+
+
+# S3：DDL 标识符白名单化——拼接前强制校验，杜绝 SQL 注入
+_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+def _safe_ident(name: str) -> str:
+    if not isinstance(name, str) or not _IDENT_RE.match(name):
+        raise ValueError(f"非法的 SQL 标识符: {name!r}")
+    return name
+
 
 def _migrate_rename_column(cursor, table, old_name, new_name):
     """安全重命名列（SQLite 3.25+）"""
     try:
-        cursor.execute(f"ALTER TABLE {table} RENAME COLUMN {old_name} TO {new_name}")
+        cursor.execute(f"ALTER TABLE {_safe_ident(table)} RENAME COLUMN {_safe_ident(old_name)} TO {_safe_ident(new_name)}")
     except Exception:
         pass  # 列可能已存在或数据库版本过低
 
@@ -156,7 +200,7 @@ def _seed_expense_types(cursor):
 def _migrate_add_column(cursor, table, column, col_def):
     """安全地添加列（若不存在）"""
     try:
-        cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
+        cursor.execute(f"ALTER TABLE {_safe_ident(table)} ADD COLUMN {_safe_ident(column)} {col_def}")
     except Exception:
         pass  # 列已存在，忽略
 

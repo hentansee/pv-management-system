@@ -2,6 +2,8 @@
 
 消除 engineering_payment.py 与 intermediary_payment.py 之间 ~70% 的重复代码。
 所有批次表的刷新、CRUD、汇总更新统一由本类处理。
+
+v2: 读写从 project.payments → project_payments 独立表。
 """
 
 from __future__ import annotations
@@ -15,6 +17,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 
 from utils import show_warning_message, show_success_message, confirm_action
+from db import (
+    get_payments, add_payment, update_payment, delete_payment,
+    save_payments_batch,
+)
 
 
 class PaymentBatchHelper:
@@ -22,7 +28,7 @@ class PaymentBatchHelper:
 
     参数：
         parent: 父窗口（Mixin 实例，需要支持 self.project 和 self._save_data()）
-        records_key: 项目对象上的属性名，例如 "payments" / "inter_payments"
+        payment_type: 付款类型常量，如 "engineering" / "intermediary"
         table_widget: QTableWidget 实例
         get_total: 返回合同总价的回调函数
         summary_labels: {"total": QLabel, "paid": QLabel, "remain": QLabel}
@@ -33,7 +39,7 @@ class PaymentBatchHelper:
     def __init__(
         self,
         parent: Any,
-        records_key: str,
+        payment_type: str,
         table_widget: QTableWidget,
         get_total: Callable[[], float],
         summary_labels: Dict[str, QLabel],
@@ -41,37 +47,70 @@ class PaymentBatchHelper:
         dialog_cls: Type,
     ):
         self.parent = parent
-        self.records_key = records_key
+        self.payment_type = payment_type
         self.table = table_widget
         self.get_total = get_total
         self.labels = summary_labels
         self.progress = progress_bar
         self.dialog_cls = dialog_cls
+        # DB id → record dict 缓存，用于编辑/删除定位
+        self._records: List[Dict[str, Any]] = []
+        # 校验宿主契约（fail-fast，避免静默 None 导致写到错误/空 project）
+        self._assert_host_contract()
 
     # ── 属性快捷访问 ──────────────────────────────────────────────────
 
+    def _assert_host_contract(self) -> None:
+        """运行时检查宿主是否满足 PaymentBatchHelper 契约（与 MiscPaymentMixin 一致）。
+
+        宿主必须提供 ``project`` 属性与 ``_save_data()`` 方法，否则立即失败而非
+        在运行时静默返回 None（曾导致付款被写入错误/空 project_id 的隐患）。
+        """
+        assert hasattr(self.parent, "project"), (
+            f"{type(self).__name__} 宿主必须提供 project 属性"
+        )
+        assert callable(getattr(self.parent, "_save_data", None)), (
+            f"{type(self).__name__} 宿主必须提供 _save_data() 方法"
+        )
+
     @property
-    def _project(self):
-        return getattr(self.parent, "project", None)
+    def _host_project(self):
+        """宿主当前项目（可能为 None，由调用处守卫）。"""
+        # 契约已在 __init__ 通过 _assert_host_contract 校验 parent 具备 project 属性
+        return self.parent.project
+
+    @property
+    def _project_id(self) -> str:
+        """获取当前项目名称作为 project_id"""
+        p = self._host_project
+        return p.name if p else ""
 
     def _get_records(self) -> List[Dict[str, Any]]:
-        records = getattr(self._project, self.records_key, None)
-        if records is None:
-            setattr(self._project, self.records_key, [])
+        """从 project_payments 表读取付款记录"""
+        pid = self._project_id
+        if not pid:
+            self._records = []
             return []
-        return records
+        self._records = get_payments(pid, self.payment_type)
+        return self._records
 
     def _save(self):
-        save = getattr(self.parent, "_save_data", None)
-        if save:
-            save()
+        """将内存中的记录全量写回 project_payments 表"""
+        pid = self._project_id
+        if not pid:
+            return
+        save_payments_batch(pid, self.payment_type, self._records)
+        # 同时触发完整项目保存（用于 updated_at 时间戳更新）
+        # 契约要求宿主提供 _save_data（__init__ 已校验），缺失即明确报错而非静默丢保存
+        self.parent._save_data()
 
     # ── 刷新表格 ──────────────────────────────────────────────────────
 
     def refresh_table(self):
-        project = self._project
+        project = self._host_project
         if not project:
             self.table.setRowCount(0)
+            self._records = []
             return
 
         records = self._get_records()
@@ -115,7 +154,7 @@ class PaymentBatchHelper:
     # ── 刷新汇总 ──────────────────────────────────────────────────────
 
     def refresh_summary(self):
-        project = self._project
+        project = self._host_project
         if not project:
             return
 
@@ -133,19 +172,21 @@ class PaymentBatchHelper:
     # ── 批次 CRUD ─────────────────────────────────────────────────────
 
     def add_record(self):
-        project = self._project
+        project = self._host_project
         if not project:
             show_warning_message(self.parent, "选择项目", "请先选择项目！")
             return
 
         dlg = self.dialog_cls(self.get_total(), parent=self.parent)
         if dlg.exec() == QDialog.Accepted:
-            self._get_records().append(dlg.get_data())
+            data = dlg.get_data()
+            # 写入 DB
+            add_payment(self._project_id, self.payment_type, data)
             self.refresh_table()
             self._save()
 
     def edit_record(self):
-        project = self._project
+        project = self._host_project
         if not project:
             show_warning_message(self.parent, "选择项目", "请先选择项目！")
             return
@@ -162,12 +203,15 @@ class PaymentBatchHelper:
         rec = records[row]
         dlg = self.dialog_cls(self.get_total(), record=rec, parent=self.parent)
         if dlg.exec() == QDialog.Accepted:
-            records[row] = dlg.get_data()
+            new_data = dlg.get_data()
+            rec_id = rec.get("id")
+            if rec_id:
+                update_payment(rec_id, new_data)
             self.refresh_table()
             self._save()
 
     def delete_record(self):
-        project = self._project
+        project = self._host_project
         if not project:
             return
 
@@ -181,6 +225,9 @@ class PaymentBatchHelper:
             return
 
         if confirm_action(self.parent, "确认删除", "确定删除该付款批次？"):
-            del records[row]
+            rec = records[row]
+            rec_id = rec.get("id")
+            if rec_id:
+                delete_payment(rec_id)
             self.refresh_table()
             self._save()

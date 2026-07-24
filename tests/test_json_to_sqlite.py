@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Phase 1.5: JSON → SQLite 迁移测试
 

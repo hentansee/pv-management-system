@@ -3,11 +3,19 @@
 import os
 import logging
 from datetime import datetime
-from typing import Callable, Optional, Any, Tuple
+from typing import Callable
 
 from PySide6.QtWidgets import QFileDialog
 from utils import show_success_message, show_error_message, show_warning_message
 from config import ROOT_PATH
+
+# 直接引用真实导出函数（避免 importlib 动态分发的假接缝）
+from services.export_service import (
+    export_full_report,
+    export_pdf_report,
+    export_zip_archive,
+    export_profit_report,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,26 +41,29 @@ class ExportHandler:
         handlers = {
             'full_report':     lambda: self._generic_export(
                 require_project=True,
-                export_func=lambda p, path: _call_export("export_full_report", p, path),
+                export_func=lambda p, path: export_full_report(p, path),
                 file_suffix="完整报告",
                 ext=".docx", filter_str="Word (*.docx)"),
             'pdf_report':      lambda: self._generic_export(
                 require_project=True,
-                export_func=lambda p, path: _call_export("export_pdf_report", p, path),
+                export_func=lambda p, path: export_pdf_report(p, path),
                 file_suffix="报告",
                 ext=".pdf", filter_str="PDF (*.pdf)"),
             'zip_archive':     lambda: self._generic_export(
                 require_project=True,
-                export_func=lambda p, path: _call_export("export_zip_archive", p,
+                export_func=lambda p, path: export_zip_archive(p,
                     self._main.get_project_path(), path),
                 file_suffix="归档",
                 ext=".zip", filter_str="ZIP (*.zip)"),
             'profit_report':   lambda: self._generic_export(
                 require_project=True,
-                export_func=lambda p, path: _call_export("export_profit_report", p, path),
+                export_func=lambda p, path: export_profit_report(p, path),
                 file_suffix="收益报告",
                 ext=".docx", filter_str="Word (*.docx)"),
             'projects_excel':  self._do_export_projects_excel,
+            'grid_docs':       self._do_export_grid_docs,
+            'overview_html':   self._do_export_overview_html,
+            'overview_png':    self._do_export_overview_png,
         }
         handler = handlers.get(export_type)
         if handler:
@@ -112,6 +123,57 @@ class ExportHandler:
         else:
             show_error_message(self._main, "导出失败", msg)
 
+    # ──── 并网报批文档 ────
+
+    def _do_export_grid_docs(self):
+        """批量生成并网报批文档（设备清单/电网登记表/调试交接）到目录"""
+        if not self._current_project:
+            show_warning_message(self._main, "请选择项目", "请先选择一个项目")
+            return
+        folder = QFileDialog.getExistingDirectory(self._main, "选择并网文档保存目录", ROOT_PATH)
+        if not folder:
+            return
+        from services.export_service import export_grid_docs
+        ok, msg = export_grid_docs(self._current_project, folder)
+        if ok:
+            show_success_message(self._main, "导出成功", msg)
+        else:
+            show_error_message(self._main, "导出失败", msg)
+
+    # ──── 概览导出（HTML / PNG） ────
+
+    def _do_export_overview_html(self):
+        """导出全局项目概览 HTML"""
+        if not self._projects:
+            show_warning_message(self._main, "无数据", "当前没有项目数据可导出")
+            return
+        folder = QFileDialog.getExistingDirectory(self._main, "选择概览 HTML 保存目录", ROOT_PATH)
+        if not folder:
+            return
+        path = os.path.join(folder, f"光伏项目概览_{datetime.now().strftime('%Y%m%d')}.html")
+        from services.export_service import export_overview_html
+        ok, msg = export_overview_html(self._projects, path)
+        if ok:
+            show_success_message(self._main, "导出成功", msg)
+        else:
+            show_error_message(self._main, "导出失败", msg)
+
+    def _do_export_overview_png(self):
+        """导出全局项目概览 PNG 长图"""
+        if not self._projects:
+            show_warning_message(self._main, "无数据", "当前没有项目数据可导出")
+            return
+        folder = QFileDialog.getExistingDirectory(self._main, "选择概览 PNG 保存目录", ROOT_PATH)
+        if not folder:
+            return
+        path = os.path.join(folder, f"光伏项目概览_{datetime.now().strftime('%Y%m%d')}.png")
+        from services.export_service import export_overview_png
+        ok, msg = export_overview_png(self._projects, path)
+        if ok:
+            show_success_message(self._main, "导出成功", msg)
+        else:
+            show_error_message(self._main, "导出失败", msg)
+
     # ──── 统计分析报表 ────
 
     def export_statistics_report(self):
@@ -129,11 +191,3 @@ class ExportHandler:
             show_success_message(self._main, "导出成功", f"统计分析报表已保存:\n{path}")
         else:
             show_error_message(self._main, "导出失败", msg)
-
-
-def _call_export(func_name: str, *args) -> Tuple[bool, str]:
-    """动态调用 export_service 中的导出函数"""
-    import importlib
-    module = importlib.import_module("services.export_service")
-    func = getattr(module, func_name)
-    return func(*args)

@@ -35,32 +35,50 @@ class InventoryTab(StockIOMixin, HistoryMixin, ProjectUsageMixin, TableMixin, Ba
         super().__init__(parent=parent)
 
     def init_ui(self):
-        root = QWidget()
         root_vbox = QVBoxLayout(self)
         root_vbox.setContentsMargins(8, 8, 8, 8)
         root_vbox.setSpacing(6)
 
-        top = QHBoxLayout()
-        self.inv_search = QLineEdit()
-        self.inv_search.setPlaceholderText("搜索物料编号或名称...")
-        btn_search = QPushButton("🔍 搜索")
-        btn_import_excel = QPushButton("📥 导入Excel")
-        btn_import_db = QPushButton("💾 导入备份DB")
-        btn_export_excel = QPushButton("📤 导出库存")
-        btn_clear = QPushButton("🗑 清空数据", objectName="danger")
-        top.addWidget(QLabel("搜索："))
-        top.addWidget(self.inv_search, 1)
-        top.addWidget(btn_search)
-        top.addSpacing(16)
-        top.addWidget(btn_import_excel)
-        top.addWidget(btn_import_db)
-        top.addWidget(btn_export_excel)
-        top.addWidget(btn_clear)
-        root_vbox.addLayout(top)
+        root_vbox.addLayout(self._build_top_bar())
 
         body_splitter = QSplitter(Qt.Horizontal)
         body_splitter.setHandleWidth(1)
+        body_splitter.addWidget(self._build_side_menu())
+        body_splitter.addWidget(self._build_stack())
+        body_splitter.setSizes([200, 800])
+        body_splitter.setStretchFactor(1, 1)
+        root_vbox.addWidget(body_splitter, 1)
 
+        root_vbox.addLayout(self._build_bottom_bar())
+
+        self._connect_signals()
+        self.inv_menu.setCurrentRow(0)
+        self._search_stock()
+
+    # ── UI 子块构建 ─────────────────────────────────────────────────
+
+    def _build_top_bar(self):
+        """顶部搜索栏与操作按钮"""
+        top = QHBoxLayout()
+        self.inv_search = QLineEdit()
+        self.inv_search.setPlaceholderText("搜索物料编号或名称...")
+        self.btn_search = QPushButton("🔍 搜索")
+        self.btn_import_excel = QPushButton("📥 导入Excel")
+        self.btn_import_db = QPushButton("💾 导入备份DB")
+        self.btn_export_excel = QPushButton("📤 导出库存")
+        self.btn_clear = QPushButton("🗑 清空数据", objectName="danger")
+        top.addWidget(QLabel("搜索："))
+        top.addWidget(self.inv_search, 1)
+        top.addWidget(self.btn_search)
+        top.addSpacing(16)
+        top.addWidget(self.btn_import_excel)
+        top.addWidget(self.btn_import_db)
+        top.addWidget(self.btn_export_excel)
+        top.addWidget(self.btn_clear)
+        return top
+
+    def _build_side_menu(self):
+        """左侧功能菜单与缓存刷新按钮"""
         left_container = QWidget()
         left_vbox = QVBoxLayout(left_container)
         left_vbox.setContentsMargins(0, 0, 0, 0)
@@ -115,19 +133,26 @@ class InventoryTab(StockIOMixin, HistoryMixin, ProjectUsageMixin, TableMixin, Ba
         btn_cache_refresh.clicked.connect(self._on_cache_refresh)
         left_vbox.addWidget(btn_cache_refresh)
         left_vbox.addStretch()
+        return left_container
 
+    def _build_stack(self):
+        """中间堆叠页：库存查询 / 历史记录 / 项目用料"""
         self.inv_stack = QStackedWidget()
+        self.inv_stack.addWidget(self._build_stock_page())
+        self.inv_stack.addWidget(self._build_history_page())
+        self.inv_stack.addWidget(self._build_project_page())
+        return self.inv_stack
 
-        # ── 库存查询页 ──
-        page_stock = QWidget()
-        stock_vbox = QVBoxLayout(page_stock)
+    def _build_stock_page(self):
+        page = QWidget()
+        vbox = QVBoxLayout(page)
         self.inv_category_tabs = QTabWidget()
         self.inv_category_tabs.setMaximumHeight(32)
         self.inv_category_tabs.addTab(QWidget(), "全部")
-        stock_vbox.addWidget(self.inv_category_tabs)
+        vbox.addWidget(self.inv_category_tabs)
         tip = QLabel("💡 双击库存表可修改，右键单击可删除物料或设置分类。")
         tip.setStyleSheet("color:#666; font-size:12px;")
-        stock_vbox.addWidget(tip)
+        vbox.addWidget(tip)
         self.inv_table_stock = QTableWidget()
         self.inv_table_stock.setColumnCount(8)
         self.inv_table_stock.setHorizontalHeaderLabels(
@@ -141,13 +166,13 @@ class InventoryTab(StockIOMixin, HistoryMixin, ProjectUsageMixin, TableMixin, Ba
         self.inv_table_stock.customContextMenuRequested.connect(self._on_table_context_menu)
         self.inv_table_stock.itemChanged.connect(self._on_item_changed)
         self.inv_table_stock.cellDoubleClicked.connect(self._on_stock_double_click)
-        stock_vbox.addWidget(self.inv_table_stock)
-        self.inv_stack.addWidget(page_stock)
+        vbox.addWidget(self.inv_table_stock)
+        return page
 
-        # ── 历史记录页 ──
-        page_hist = QWidget()
-        hist_vbox = QVBoxLayout(page_hist)
-        hist_filter = QHBoxLayout()
+    def _build_history_page(self):
+        page = QWidget()
+        vbox = QVBoxLayout(page)
+        hfilter = QHBoxLayout()
         self.inv_cb_material = QComboBox()
         self.inv_cb_material.addItem("全部物料", "")
         self.inv_date_start = QDateEdit()
@@ -156,17 +181,17 @@ class InventoryTab(StockIOMixin, HistoryMixin, ProjectUsageMixin, TableMixin, Ba
         self.inv_date_end = QDateEdit()
         self.inv_date_end.setCalendarPopup(True)
         self.inv_date_end.setDate(QDate.currentDate())
-        btn_hist_query = QPushButton("查询")
-        btn_hist_export = QPushButton("📤 导出历史")
-        hist_filter.addWidget(QLabel("物料："))
-        hist_filter.addWidget(self.inv_cb_material, 1)
-        hist_filter.addWidget(QLabel("开始："))
-        hist_filter.addWidget(self.inv_date_start)
-        hist_filter.addWidget(QLabel("结束："))
-        hist_filter.addWidget(self.inv_date_end)
-        hist_filter.addWidget(btn_hist_query)
-        hist_filter.addWidget(btn_hist_export)
-        hist_vbox.addLayout(hist_filter)
+        self.btn_hist_query = QPushButton("查询")
+        self.btn_hist_export = QPushButton("📤 导出历史")
+        hfilter.addWidget(QLabel("物料："))
+        hfilter.addWidget(self.inv_cb_material, 1)
+        hfilter.addWidget(QLabel("开始："))
+        hfilter.addWidget(self.inv_date_start)
+        hfilter.addWidget(QLabel("结束："))
+        hfilter.addWidget(self.inv_date_end)
+        hfilter.addWidget(self.btn_hist_query)
+        hfilter.addWidget(self.btn_hist_export)
+        vbox.addLayout(hfilter)
         self.inv_table_hist = QTableWidget()
         self.inv_table_hist.setColumnCount(8)
         self.inv_table_hist.setHorizontalHeaderLabels(
@@ -175,20 +200,20 @@ class InventoryTab(StockIOMixin, HistoryMixin, ProjectUsageMixin, TableMixin, Ba
         self.inv_table_hist.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.inv_table_hist.setAlternatingRowColors(True)
         self.inv_table_hist.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        hist_vbox.addWidget(self.inv_table_hist)
-        self.inv_stack.addWidget(page_hist)
+        vbox.addWidget(self.inv_table_hist)
+        return page
 
-        # ── 项目用料页 ──
-        page_proj = QWidget()
-        proj_vbox = QVBoxLayout(page_proj)
-        proj_filter = QHBoxLayout()
+    def _build_project_page(self):
+        page = QWidget()
+        vbox = QVBoxLayout(page)
+        pfilter = QHBoxLayout()
         self.inv_cb_proj = QComboBox()
         self._refresh_project_combo()
-        btn_proj_query = QPushButton("查询用料")
-        proj_filter.addWidget(QLabel("选择项目："))
-        proj_filter.addWidget(self.inv_cb_proj, 1)
-        proj_filter.addWidget(btn_proj_query)
-        proj_vbox.addLayout(proj_filter)
+        self.btn_proj_query = QPushButton("查询用料")
+        pfilter.addWidget(QLabel("选择项目："))
+        pfilter.addWidget(self.inv_cb_proj, 1)
+        pfilter.addWidget(self.btn_proj_query)
+        vbox.addLayout(pfilter)
         self.inv_table_proj = QTableWidget()
         self.inv_table_proj.setColumnCount(7)
         self.inv_table_proj.setHorizontalHeaderLabels(
@@ -197,18 +222,14 @@ class InventoryTab(StockIOMixin, HistoryMixin, ProjectUsageMixin, TableMixin, Ba
         self.inv_table_proj.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.inv_table_proj.setAlternatingRowColors(True)
         self.inv_table_proj.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        proj_vbox.addWidget(self.inv_table_proj)
+        vbox.addWidget(self.inv_table_proj)
         self.inv_proj_summary = QLabel("用料汇总：暂无数据")
         self.inv_proj_summary.setStyleSheet("color:#1565c0;font-weight:bold;padding:4px;")
-        proj_vbox.addWidget(self.inv_proj_summary)
-        self.inv_stack.addWidget(page_proj)
+        vbox.addWidget(self.inv_proj_summary)
+        return page
 
-        body_splitter.addWidget(left_container)
-        body_splitter.addWidget(self.inv_stack)
-        body_splitter.setSizes([200, 800])
-        body_splitter.setStretchFactor(1, 1)
-        root_vbox.addWidget(body_splitter, 1)
-
+    def _build_bottom_bar(self):
+        """底部状态栏：库存总数 / 预警 / 消息"""
         bottom = QHBoxLayout()
         self.inv_lb_total = QLabel("库存总数：0")
         self.inv_lb_warn = QLabel("预警物料：0")
@@ -219,22 +240,20 @@ class InventoryTab(StockIOMixin, HistoryMixin, ProjectUsageMixin, TableMixin, Ba
         bottom.addWidget(self.inv_lb_warn)
         bottom.addStretch()
         bottom.addWidget(self.inv_lb_msg)
-        root_vbox.addLayout(bottom)
+        return bottom
 
-        # 信号连接
+    def _connect_signals(self):
+        """集中连接所有交互信号"""
         self.inv_menu.currentRowChanged.connect(self._on_menu_changed)
-        btn_search.clicked.connect(self._search_stock)
+        self.btn_search.clicked.connect(self._search_stock)
         self.inv_search.returnPressed.connect(self._search_stock)
-        btn_import_excel.clicked.connect(self._import_excel)
-        btn_import_db.clicked.connect(self._import_db)
-        btn_export_excel.clicked.connect(self._export_stock)
-        btn_clear.clicked.connect(self._clear_all)
-        btn_hist_query.clicked.connect(self._load_history)
-        btn_hist_export.clicked.connect(self._export_history)
-        btn_proj_query.clicked.connect(self._load_proj_usage)
-
-        self.inv_menu.setCurrentRow(0)
-        self._search_stock()
+        self.btn_import_excel.clicked.connect(self._import_excel)
+        self.btn_import_db.clicked.connect(self._import_db)
+        self.btn_export_excel.clicked.connect(self._export_stock)
+        self.btn_clear.clicked.connect(self._clear_all)
+        self.btn_hist_query.clicked.connect(self._load_history)
+        self.btn_hist_export.clicked.connect(self._export_history)
+        self.btn_proj_query.clicked.connect(self._load_proj_usage)
 
     # ── 数据库连接 ───────────────────────────────────────────────────
 

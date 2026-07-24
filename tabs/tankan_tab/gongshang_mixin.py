@@ -18,12 +18,15 @@ from models import _make_default_site
 from config import RangeConfig, ComponentConfig
 from utils import (
     show_warning_message, show_success_message, show_error_message,
-    build_panel_presets, format_panel_display,
 )
+from services.equipment_catalog import (
+    get_panel_presets, format_panel_display,
+    get_inverter_presets, format_inverter_display,
+)
+from services.calc_utils import compute_capacity_kw
 from tabs.tankan_tab.calculations import (
     calculate_optimal_tilt,
     calculate_energy_production,
-    site_area_from_shape,
 )
 
 if TYPE_CHECKING:
@@ -121,7 +124,7 @@ class GongshangMixin:
         gb_panel = QGroupBox("② 光伏板参数区")
         fp = QFormLayout(gb_panel)
         self.panel_model = QComboBox(); self.panel_model.setEditable(True)
-        for p in build_panel_presets():
+        for p in get_panel_presets():
             self.panel_model.addItem(format_panel_display(p), p)
         self.panel_model.addItem("其他（可手动输入）")
         self.panel_model.currentIndexChanged.connect(self._on_panel_model_changed)
@@ -130,6 +133,24 @@ class GongshangMixin:
         self.comm_panel_power = QSpinBox(); self.comm_panel_power.setRange(ComponentConfig.POWER_MIN, ComponentConfig.POWER_MAX); self.comm_panel_power.setValue(ComponentConfig.DEFAULT_PANEL_POWER); self.comm_panel_power.setSuffix(" W")
         fp.addRow("光伏板型号", self.panel_model); fp.addRow("单块板长度", self.comm_panel_length)
         fp.addRow("单块板宽度", self.comm_panel_width); fp.addRow("单块板容量", self.comm_panel_power)
+
+        # ── 逆变器参数区（Phase 2：从光伏管理系统提取「选型联动」）──
+        gb_inverter = QGroupBox("④ 逆变器参数区")
+        fi = QFormLayout(gb_inverter)
+        self.inverter_model = QComboBox(); self.inverter_model.setEditable(True)
+        for inv in get_inverter_presets():
+            self.inverter_model.addItem(format_inverter_display(inv), inv)
+        self.inverter_model.addItem("其他（可手动输入）")
+        self.inverter_model.currentIndexChanged.connect(self._on_inverter_model_changed)
+        self.inv_power_label = QLabel("—"); self.inv_power_label.setStyleSheet("color:#047857; font-weight:bold;")
+        self.inv_dc_label = QLabel("—"); self.inv_dc_label.setStyleSheet("color:#047857; font-weight:bold;")
+        self.inv_mppt_label = QLabel("—"); self.inv_mppt_label.setStyleSheet("color:#047857; font-weight:bold;")
+        self.inv_eff_label = QLabel("—"); self.inv_eff_label.setStyleSheet("color:#047857; font-weight:bold;")
+        fi.addRow("逆变器型号", self.inverter_model)
+        fi.addRow("额定功率", self.inv_power_label)
+        fi.addRow("最大直流电压", self.inv_dc_label)
+        fi.addRow("MPPT 数量", self.inv_mppt_label)
+        fi.addRow("效率", self.inv_eff_label)
 
         gb_result = QGroupBox("③ 测算结果与组件排布图")
         rl = QVBoxLayout(gb_result)
@@ -145,7 +166,7 @@ class GongshangMixin:
         cv_lo.addWidget(self.layout_canvas, 1)
         rl.addWidget(self.calc_result_label); rl.addLayout(bc); rl.addWidget(self.layout_canvas_container, 1)
 
-        lo.addWidget(gb_sites); lo.addWidget(gb_site); lo.addWidget(gb_panel); lo.addWidget(gb_result, 1)
+        lo.addWidget(gb_sites); lo.addWidget(gb_site); lo.addWidget(gb_panel); lo.addWidget(gb_inverter); lo.addWidget(gb_result, 1)
         return w
 
     # ── 场地管理 ─────────────────────────────────────────────────────
@@ -255,6 +276,12 @@ class GongshangMixin:
         self.comm_panel_width.setValue(site_data.panel_width)
         self.comm_panel_power.setValue(site_data.panel_power)
 
+        self.inverter_model.setEditText(site_data.inverter_model)
+        self.inv_power_label.setText(f"{site_data.inverter_power} kW" if site_data.inverter_power else "—")
+        self.inv_dc_label.setText(f"{site_data.inverter_max_dc_voltage} V" if site_data.inverter_max_dc_voltage else "—")
+        self.inv_mppt_label.setText(str(site_data.inverter_mppt_count) if site_data.inverter_mppt_count else "—")
+        self.inv_eff_label.setText(f"{site_data.inverter_efficiency} %" if site_data.inverter_efficiency else "—")
+
         if site_data.calc_panel_count > 0:
             self.layout_canvas.set_layout_data(
                 site_data._layout_rows,
@@ -297,6 +324,13 @@ class GongshangMixin:
         s.panel_length = self.comm_panel_length.value()
         s.panel_width = self.comm_panel_width.value()
         s.panel_power = self.comm_panel_power.value()
+        s.inverter_model = self.inverter_model.currentText()
+        inv = self.inverter_model.itemData(self.inverter_model.currentIndex())
+        if isinstance(inv, dict):
+            s.inverter_power = inv.get('rated_power', 0)
+            s.inverter_max_dc_voltage = inv.get('max_dc_voltage', 0)
+            s.inverter_mppt_count = inv.get('mppt_count', 0)
+            s.inverter_efficiency = inv.get('efficiency', 0)
 
     # ── 排布计算与 UI 联动 ──────────────────────────────────────────
 
@@ -318,9 +352,26 @@ class GongshangMixin:
             return
         p = self.panel_model.itemData(idx)
         if isinstance(p, dict) and "length" in p:
-            self.comm_panel_length.setValue(p["length"])
-            self.comm_panel_width.setValue(p["width"])
+            # pv_specs 中 length/width 单位为 mm，UI 显示为 m
+            self.comm_panel_length.setValue(p["length"] / 1000.0)
+            self.comm_panel_width.setValue(p["width"] / 1000.0)
             self.comm_panel_power.setValue(p["power"])
+
+    def _on_inverter_model_changed(self, idx):
+        """逆变器选型联动：选型号自动填充额定功率/最大直流电压/MPPT/效率（Phase 2 提取）"""
+        if idx < 0:
+            return
+        inv = self.inverter_model.itemData(idx)
+        if isinstance(inv, dict):
+            self.inv_power_label.setText(f"{inv.get('rated_power', 0)} kW")
+            self.inv_dc_label.setText(f"{inv.get('max_dc_voltage', 0)} V")
+            self.inv_mppt_label.setText(str(inv.get('mppt_count', 0)))
+            self.inv_eff_label.setText(f"{inv.get('efficiency', 0)} %")
+        else:
+            self.inv_power_label.setText("—")
+            self.inv_dc_label.setText("—")
+            self.inv_mppt_label.setText("—")
+            self.inv_eff_label.setText("—")
 
     def _calc_commercial_with_layout(self):
         shape = self.site_shape.currentText()
@@ -385,7 +436,8 @@ class GongshangMixin:
             orient_note = "优化方向(旋转90°)"
 
         actual_count = int(actual_count * (1 - reserve))
-        total_power = actual_count * self.comm_panel_power.value() / 1000
+        # 总容量统一走 calc_utils.compute_capacity_kw（板功率 W × 数量 → kW）
+        total_power = compute_capacity_kw(self.comm_panel_power.value(), actual_count)
 
         lat = self.latitude_spin.value()
         shading_map = {"良好": 0.85, "一般": 0.70, "较差": 0.50}

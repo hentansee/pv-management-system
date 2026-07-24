@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 数据模型测试 — test_models.py
 
@@ -31,7 +30,7 @@ class TestProjectCreation:
         assert p.name == "测试项目"
         assert p.type == "户用光伏"
         assert p.mode == "全额上网"
-        assert p.is_completed is False
+        assert p.progress_info.is_completed is False
         assert p.kw == 0.0
 
     def test_create_with_all_fields(self):
@@ -44,8 +43,8 @@ class TestProjectCreation:
             area=500.0,
             station_name="测试电站",
             station_addr="北京市朝阳区",
-            user_name="张三",
         )
+        p.customer.name = "张三"
         assert p.name == "完整项目"
         assert p.type == "工商业光伏"
         assert p.kw == 100.5
@@ -55,8 +54,8 @@ class TestProjectCreation:
     def test_default_progress_six_empty(self):
         """默认进度应为6个空字符串"""
         p = Project(name="测试")
-        assert len(p.progress) == 6
-        assert p.progress == [""] * 6
+        assert len(p.progress_info.stages) == 6
+        assert p.progress_info.stages == [""] * 6
 
     def test_default_files_has_categories(self):
         """默认文件字典包含14个分类"""
@@ -320,7 +319,7 @@ class TestProjectFullCycle:
         p.tankan.install_area = 150.0
         p.device.pv_brand = "天合光能"
         p.device.pv_num = 48
-        p.progress[0] = "已完成"
+        p.progress_info.stages[0] = "已完成"
 
         # 序列化
         data = p.to_dict()
@@ -332,7 +331,7 @@ class TestProjectFullCycle:
         assert restored.tankan.roof_type_detail == "混凝土"
         assert restored.device.pv_brand == "天合光能"
         assert restored.device.pv_num == 48
-        assert restored.progress[0] == "已完成"
+        assert restored.progress_info.stages[0] == "已完成"
 
         # 修改
         restored.kw = 35.0

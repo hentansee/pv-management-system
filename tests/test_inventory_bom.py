@@ -478,11 +478,15 @@ class TestDeviceTabInterface:
 class TestCostTabMaterialSource:
     """验证 Cost Tab 从 project_materials 读取材料成本"""
 
-    def test_material_total_from_db(self, temp_db, sample_project):
-        """_calc_material_total 应读取 project_materials 表"""
-        from tabs.cost_tab import CostTab
+    def test_material_total_from_db(self, temp_db):
+        """CostTab 材料成本应读取 project_materials 表（经 ProjectService.get_project_cost_data 单一来源）"""
+        import uuid
+        from services.project_service import ProjectService
         from db import add_project_material_with_stockout
         from db import get_connection
+
+        # 唯一项目名，避免全量跑时与同名缓存 key 碰撞
+        pid = "CostMat_" + uuid.uuid4().hex[:8]
 
         # 准备：创建物料和领料
         with get_connection() as conn:
@@ -493,19 +497,23 @@ class TestCostTabMaterialSource:
             conn.commit()
 
         add_project_material_with_stockout(
-            project_id=sample_project.name,
+            project_id=pid,
             material_code="MAT-001",
             name="测试物料",
             qty=20,
             unit_price=50.00,
         )
 
-        total = CostTab._calc_material_total(sample_project)
+        cost = ProjectService.get_project_cost_data(pid)
+        total = cost.material_total
         assert total == 1000.00  # 20 × 50
 
-    def test_material_total_empty_project(self, temp_db, sample_project):
+    def test_material_total_empty_project(self, temp_db):
         """没有领料记录的项目返回 0"""
-        from tabs.cost_tab import CostTab
+        import uuid
+        from services.project_service import ProjectService
 
-        total = CostTab._calc_material_total(sample_project)
-        assert total == 0.0
+        # 唯一项目名，避免全量跑时与同名缓存 key 碰撞
+        pid = "CostEmpty_" + uuid.uuid4().hex[:8]
+        cost = ProjectService.get_project_cost_data(pid)
+        assert cost.material_total == 0.0

@@ -6,7 +6,6 @@ Phase 2.6: 从 inventory_tab/__init__.py 拆分。
 from __future__ import annotations
 
 from PySide6.QtWidgets import QTableWidgetItem
-from event_bus import EventBus
 from utils import show_error_message
 
 
@@ -25,21 +24,19 @@ class ProjectUsageMixin:
             return
         self.inv_cb_proj.clear()
         self.inv_cb_proj.addItem("全部项目", "")
-        for p in EventBus.instance().projects_list:
-            self.inv_cb_proj.addItem(p.name, p.name)
+        from services.project_service import get_projects_names
+        for name in get_projects_names():
+            self.inv_cb_proj.addItem(name, name)
 
     def _load_proj_usage(self):
-        """加载项目用料统计"""
+        """加载项目用料统计（按下拉框筛选项目，避免全表扫描与无界灌表）"""
         self.inv_table_proj.setRowCount(0)
         try:
-            from db import get_connection
-            with get_connection() as conn:
-                rows = conn.execute(
-                    "SELECT project_id as project, material_code as code, SUM(qty) as total_qty, "
-                    "ROUND(SUM(qty * unit_price), 2) as total_price "
-                    "FROM stock_transactions WHERE project_id != '' AND type='出库' "
-                    "GROUP BY project_id, material_code ORDER BY project_id, material_code"
-                ).fetchall()
+            from db import get_project_usage_summary
+            project_id = ""
+            if hasattr(self, "inv_cb_proj"):
+                project_id = self.inv_cb_proj.currentData() or ""
+            rows = get_project_usage_summary(project_id=project_id, limit=5000)
             self.inv_table_proj.setColumnCount(8)
             self.inv_table_proj.setHorizontalHeaderLabels(
                 ["项目", "物料编码", "总数量", "总金额(元)", "时间", "物料名称", "单位", "经办人"]

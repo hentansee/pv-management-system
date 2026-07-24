@@ -43,19 +43,3 @@ class ProjectProgress:
     is_completed: bool = False
     is_progress: bool = False
     stages: List[str] = field(default_factory=lambda: [""] * 6)
-
-
-@dataclass
-class LoadConfig:
-    """荷载参数"""
-    day: float = 0
-    month: float = 0
-    rate: float = 70
-    use: float = 0
-
-
-@dataclass
-class FileCategory:
-    """文件分类"""
-    name: str = ""
-    paths: List[str] = field(default_factory=list)

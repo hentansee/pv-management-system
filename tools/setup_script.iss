@@ -19,7 +19,7 @@ AllowNoIcons=yes
 
 ; 输出文件
 OutputDir=.
-OutputBaseFilename=光伏智云管理系统_安装程序_v{#MyAppVersion}
+OutputBaseFilename=光伏项目管理_安装程序_v{#MyAppVersion}
 
 ; 安装程序图标
 SetupIconFile=豆包.ico

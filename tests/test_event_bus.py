@@ -215,20 +215,10 @@ class TestDisconnect:
 
 
 class TestSharedData:
-    """共享数据属性测试"""
-
-    def test_projects_default_empty(self):
-        bus = EventBus.instance()
-        assert bus.projects_list == []
-
-    def test_projects_get_set(self):
-        bus = EventBus.instance()
-        fake_projects = ["project1", "project2"]
-        bus.projects_list = fake_projects
-        assert bus.projects_list == fake_projects
+    """共享数据信号测试（项目数据通过 projects_updated 传递）"""
 
     def test_projects_updated_signal(self):
-        """设置 projects_list 应触发 projects_updated 信号"""
+        """projects_updated 信号应正确传递项目列表"""
         bus = EventBus.instance()
         received = []
 
@@ -237,9 +227,24 @@ class TestSharedData:
 
         bus.projects_updated.connect(handler)
         fake = ["proj_a", "proj_b"]
-        bus.projects_list = fake
+        bus.projects_updated.emit(fake)
         assert len(received) == 1
         assert received[0] == fake
+
+    def test_projects_updated_multiple_emits(self):
+        """多次 emit 应独立传递"""
+        bus = EventBus.instance()
+        received = []
+
+        def handler(projects):
+            received.append(projects)
+
+        bus.projects_updated.connect(handler)
+        bus.projects_updated.emit(["a"])
+        bus.projects_updated.emit(["b", "c"])
+        assert len(received) == 2
+        assert received[0] == ["a"]
+        assert received[1] == ["b", "c"]
 
 
 class TestNoParentCallbackResidual:

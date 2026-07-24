@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 收益测算服务 — ProfitService
 

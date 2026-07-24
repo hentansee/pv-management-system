@@ -18,8 +18,8 @@ from db import (
     add_material as _add_material,
     update_material as _update_material,
     delete_material as _delete_material,
-    add_inventory_stock as _add_stock,
-    reduce_inventory_stock as _reduce_stock,
+    add_material_stock as _add_stock,
+    reduce_material_stock as _reduce_stock,
     add_project_material_with_stockout as _add_pm_stockout,
     update_project_material_qty as _update_pm_qty,
     delete_project_material as _delete_pm,
@@ -31,6 +31,9 @@ logger = logging.getLogger(__name__)
 
 class InventoryService:
     """库存与物料服务 — 深化版，专注有业务逻辑的复合操作"""
+
+    # ──────── 物料查询 ────────
+
 
     # ──────── 物料管理（含业务校验） ────────
 
@@ -99,8 +102,9 @@ class InventoryService:
         return True, "库存充足", current
 
     @staticmethod
-    def stock_in(code: str, quantity: float, operator: str = "") -> bool:
-        """入库（带数量校验和操作日志）"""
+    def stock_in(code: str, quantity: float, operator: str = "", unit_price: float = None,
+                 project_id: str = "", remark: str = "", date: str = None) -> bool:
+        """入库（带数量校验和操作日志；可选记录操作人/单价/项目/备注/日期到流水）"""
         if quantity <= 0:
             logger.warning("入库数量必须大于0")
             return False
@@ -109,15 +113,17 @@ class InventoryService:
         if not mat:
             logger.warning(f"入库失败: 物料 {code} 不存在")
             return False
-        ok = _add_stock(code, quantity)
+        ok = _add_stock(code, quantity, operator=operator, unit_price=unit_price,
+                        project_id=project_id, remark=remark, date=date)
         if ok:
             by = f" (操作人: {operator})" if operator else ""
             logger.info(f"入库成功: {mat.get('name')} +{quantity}{by}")
         return ok
 
     @staticmethod
-    def stock_out(code: str, quantity: float, operator: str = "") -> bool:
-        """出库（带库存预检查）"""
+    def stock_out(code: str, quantity: float, operator: str = "", unit_price: float = None,
+                  project_id: str = "", remark: str = "", date: str = None) -> bool:
+        """出库（带库存预检查；可选记录操作人/单价/项目/备注/日期到流水）"""
         if quantity <= 0:
             logger.warning("出库数量必须大于0")
             return False
@@ -125,7 +131,8 @@ class InventoryService:
         if not ok_pre:
             logger.warning(f"出库失败: {msg}")
             return False
-        ok = _reduce_stock(code, quantity)
+        ok = _reduce_stock(code, quantity, operator=operator, unit_price=unit_price,
+                           project_id=project_id, remark=remark, date=date)
         if ok:
             by = f" (操作人: {operator})" if operator else ""
             logger.info(f"出库成功: {code} -{quantity}{by}")
@@ -165,7 +172,8 @@ class InventoryService:
                               name: str, spec: str = "", unit: str = "",
                               qty: float = 0, unit_price: float = 0,
                               batch: str = "", operator: str = "",
-                              location: str = "") -> bool:
+                              location: str = "", date: str = None,
+                              remark: str = "") -> bool:
         """项目领料（一站式：写记录+扣库存+记流水，含完整校验）"""
         if not project_id or not material_code:
             logger.warning("项目领料失败: 项目ID或物料编码为空")
@@ -183,6 +191,7 @@ class InventoryService:
         ok = _add_pm_stockout(
             project_id, material_code, name, spec, unit,
             qty, unit_price, batch, operator, location,
+            date=date, remark=remark,
         )
         if ok:
             logger.info(f"项目领料成功: {project_id} - {name}x{qty}")

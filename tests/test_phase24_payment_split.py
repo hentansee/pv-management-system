@@ -187,3 +187,76 @@ def test_payment_tab_has_public_methods():
     assert hasattr(PaymentTab, "save_data")
     assert hasattr(PaymentTab, "set_project")
     assert hasattr(PaymentTab, "init_ui")
+
+
+# ── 6. 回归：Tab 切换自动保存应静默 ─────────────────────────────────
+
+def _make_payment_tab_stub():
+    """构造一个无需 Qt 的 PaymentTab 存根，仅用于验证 save_data 静默行为。"""
+    from unittest.mock import MagicMock
+    from tabs.payment_tab import PaymentTab
+
+    # 绕过 QWidget.__init__，直接初始化 Mixin 所需的控件属性
+    tab = PaymentTab.__new__(PaymentTab)
+    tab.project = MagicMock()
+    tab.project.name = "测试项目"
+    tab._save_data = MagicMock()
+
+    # 工程付款控件
+    tab.pay_proj_name = MagicMock(text=MagicMock(return_value="测试项目"))
+    tab.pay_panel_count = MagicMock(value=MagicMock(return_value=100))
+    tab.pay_unit_price = MagicMock(value=MagicMock(return_value=2.5))
+    tab.pay_company = MagicMock(text=MagicMock(return_value="澄观新能源"))
+    tab.pay_tax_no = MagicMock(text=MagicMock(return_value=""))
+    tab.pay_bank = MagicMock(text=MagicMock(return_value=""))
+    tab.pay_bank_no = MagicMock(text=MagicMock(return_value=""))
+
+    # 居间人付款控件
+    tab.inter_name = MagicMock(text=MagicMock(return_value="张三"))
+    tab.inter_phone = MagicMock(text=MagicMock(return_value=""))
+    tab.inter_idcard = MagicMock(text=MagicMock(return_value=""))
+    tab.inter_bank = MagicMock(text=MagicMock(return_value=""))
+    tab.inter_bank_no = MagicMock(text=MagicMock(return_value=""))
+    tab.inter_fee_mode = MagicMock(currentText=MagicMock(return_value="按W计费"))
+    tab.inter_unit_price = MagicMock(value=MagicMock(return_value=0.3))
+    tab.inter_capacity = MagicMock(value=MagicMock(return_value=500))
+    tab.inter_panel_price = MagicMock(value=MagicMock(return_value=0.0))
+    tab.inter_panel_count = MagicMock(value=MagicMock(return_value=0))
+
+    return tab
+
+
+def test_save_data_is_silent_on_tab_switch(monkeypatch):
+    """Tab 切换触发的 save_data() 不应弹出任何保存成功提示。"""
+    from unittest.mock import MagicMock
+    import tabs.payment.engineering_payment as eng_mod
+    import tabs.payment.intermediary_payment as inter_mod
+    import tabs.payment.misc_payment as misc_mod
+
+    eng_spy = MagicMock()
+    inter_spy = MagicMock()
+    misc_spy = MagicMock()
+    monkeypatch.setattr(eng_mod, "show_success_message", eng_spy)
+    monkeypatch.setattr(inter_mod, "show_success_message", inter_spy)
+    monkeypatch.setattr(misc_mod, "show_success_message", misc_spy)
+
+    tab = _make_payment_tab_stub()
+    tab.save_data()
+
+    eng_spy.assert_not_called()
+    inter_spy.assert_not_called()
+    misc_spy.assert_not_called()
+
+
+def test_button_save_still_shows_success_message(monkeypatch):
+    """用户主动点击保存按钮时仍应弹出成功提示。"""
+    from unittest.mock import MagicMock
+    import tabs.payment.engineering_payment as eng_mod
+
+    eng_spy = MagicMock()
+    monkeypatch.setattr(eng_mod, "show_success_message", eng_spy)
+
+    tab = _make_payment_tab_stub()
+    tab.save_payment_info()  # 默认 silent=False
+
+    eng_spy.assert_called_once()

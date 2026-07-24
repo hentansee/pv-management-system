@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import QDate
 from utils import show_warning_message, show_error_message, show_success_message
-from event_bus import EventBus
 from tabs.inventory_tab.data_io import (
     export_stock_to_excel,
     export_history_to_excel,
@@ -111,8 +110,9 @@ class StockIOMixin:
         # 项目（出库时可选绑定项目）
         cb_project = QComboBox()
         cb_project.addItem("（不关联项目）", "")
-        for p in EventBus.instance().projects_list:
-            cb_project.addItem(p.name, p.name)
+        from services.project_service import get_projects_names
+        for name in get_projects_names():
+            cb_project.addItem(name, name)
         if io_type == "出库":
             layout.addRow("关联项目", cb_project)
 
@@ -147,54 +147,38 @@ class StockIOMixin:
         project = cb_project.currentData() or ""
         remark = remark_edit.text().strip()
 
-        from db import get_connection
-        with get_connection() as conn:
-            try:
-                cur = conn.cursor()
-                if io_type == "入库":
-                    cur.execute("UPDATE materials SET stock = stock + ? WHERE code = ?", (qty, code))
-                else:
-                    # 出库：检查库存
-                    cur.execute("SELECT stock, name FROM materials WHERE code = ?", (code,))
-                    row = cur.fetchone()
-                    if not row:
-                        show_error_message(self, "物料不存在", f"物料编码 {code} 不存在")
-                        return
-                    if float(row['stock']) < qty:
-                        show_warning_message(self, "库存不足",
-                            f"物料「{row['name']}」当前库存 {row['stock']}，出库数量 {qty}")
-                        return
-                    cur.execute("UPDATE materials SET stock = stock - ? WHERE code = ?", (qty, code))
-
-                # 记录历史（含单价）
-                cur.execute(
-                    "INSERT INTO stock_transactions (material_code, type, qty, operator, project_id, remark, time, unit_price) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (code, io_type, qty, operator, project, remark, date_str, unit_price),
+        # 统一经 InventoryService（含库存预检、原子扣减、流水与项目用料记录）
+        from services import InventoryService
+        if io_type == "入库":
+            ok = InventoryService.stock_in(
+                code, qty, operator=operator, unit_price=unit_price,
+                remark=remark, date=date_str,
+            )
+            if not ok:
+                show_error_message(self, "入库失败",
+                    "请确认物料是否存在、数量是否大于 0")
+                return
+        else:  # 出库
+            if project:
+                mat = material_map.get(code, {})
+                ok = InventoryService.add_project_material(
+                    project_id=project, material_code=code,
+                    name=mat.get("name", ""), spec=mat.get("spec", ""),
+                    unit=mat.get("unit", ""), qty=qty, unit_price=unit_price,
+                    operator=operator, location="", date=date_str, remark=remark,
                 )
-
-                # 出库且关联项目时，自动记录到项目用料表
-                if io_type == "出库" and project:
-                    mat_name = cb_material.currentText().split(" - ")[1].split(" (")[0] if " - " in cb_material.currentText() else ""
-                    try:
-                        cur.execute("SELECT name, spec, unit FROM materials WHERE code=?", (code,))
-                        mrow = cur.fetchone()
-                        if mrow:
-                            cur.execute("""
-                                INSERT INTO project_materials (project_id, name, spec, qty, unit, unit_price, total_price, created_at)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                            """, (project, mrow['name'], mrow['spec'], qty, mrow['unit'] or "个",
-                                  unit_price, round(qty * unit_price, 2), date_str))
-                    except Exception as inner_e:
-                        logger.warning(f"记录项目用料失败: {inner_e}")
-
-                show_success_message(self, f"{io_type}成功",
-                    f"物料：{cb_material.currentText()}\n数量：{qty}\n单价：¥{unit_price:.2f}\n小计：¥{qty * unit_price:.2f}\n操作人：{operator}")
-
-            except Exception as e:
-                show_error_message(self, f"{io_type}失败", str(e))
+            else:
+                ok = InventoryService.stock_out(
+                    code, qty, operator=operator, unit_price=unit_price,
+                    remark=remark, date=date_str,
+                )
+            if not ok:
+                show_error_message(self, "出库失败",
+                    "库存不足或物料不存在，请确认库存与数量")
                 return
 
+        show_success_message(self, f"{io_type}成功",
+            f"物料：{cb_material.currentText()}\n数量：{qty}\n单价：¥{unit_price:.2f}\n小计：¥{qty * unit_price:.2f}\n操作人：{operator}")
         self._search_stock()
         self._update_status()
 
@@ -208,19 +192,8 @@ class StockIOMixin:
         Returns:
             int: 成功导入数量
         """
-        from db import get_connection
-        imported = 0
-        with get_connection() as conn:
-            cur = conn.cursor()
-            for item in items:
-                cur.execute(
-                    "INSERT OR REPLACE INTO materials (code, name, spec, unit, stock, warning, category, unit_price) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (item["code"], item["name"], item["spec"], item["unit"],
-                     item["stock"], item["warning"], item["category"], item["unit_price"]),
-                )
-                imported += 1
-        return imported
+        from db import bulk_upsert_materials
+        return bulk_upsert_materials(items)
 
     def _import_excel(self):
         """从 Excel 导入物料数据"""
@@ -291,13 +264,11 @@ class StockIOMixin:
         if not path:
             return
         try:
-            from db import get_connection
-            with get_connection() as conn:
-                rows = conn.execute(
-                    "SELECT time, material_code as code, type, qty, unit_price, operator, project_id, remark "
-                    "FROM stock_transactions ORDER BY time DESC"
-                ).fetchall()
-            if export_history_to_excel([dict(r) for r in rows], path):
+            from db import get_transactions, STOCK_TYPE_DISPLAY as _type_cn
+            rows = get_transactions()
+            for r in rows:
+                r["type"] = _type_cn.get(r.get("type"), r.get("type"))
+            if export_history_to_excel(rows, path):
                 show_success_message(self, "导出成功", f"库存记录已导出：\n{path}")
             else:
                 show_error_message(self, "导出失败", "请安装 openpyxl：pip install openpyxl")

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 项目物料领料管理 — project_materials 表 CRUD
 
@@ -14,6 +13,8 @@ from datetime import datetime
 from typing import Optional, List, Dict, Any
 
 from db.pool import get_connection
+from db._error import _db_error_handler
+from db.stock_transactions import record_stock_transaction
 
 logger = logging.getLogger(__name__)
 
@@ -21,70 +22,58 @@ logger = logging.getLogger(__name__)
 # ===== 查询 =====
 
 
+@_db_error_handler(default_return=[])
 def search_project_materials(project_id: str = "") -> List[Dict[str, Any]]:
     """查询项目用料"""
-    try:
-        with get_connection() as conn:
-            if project_id:
-                rows = conn.execute(
-                    "SELECT * FROM project_materials WHERE project_id=? ORDER BY id", (project_id,)
-                ).fetchall()
-            else:
-                rows = conn.execute("SELECT * FROM project_materials ORDER BY project_id, id").fetchall()
-            return [dict(r) for r in rows]
-    except Exception as e:
-        logger.error(f"查询项目用料失败: {e}")
-        return []
+    with get_connection() as conn:
+        if project_id:
+            rows = conn.execute(
+                "SELECT * FROM project_materials WHERE project_id=? ORDER BY id", (project_id,)
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM project_materials ORDER BY project_id, id").fetchall()
+        return [dict(r) for r in rows]
 
 
+@_db_error_handler(default_return=[])
 def get_project_materials_summary(project_id: str) -> List[Dict[str, Any]]:
     """按项目汇总物料领料（按名称和规格分组）"""
-    try:
-        with get_connection() as conn:
-            rows = conn.execute("""
-                SELECT name, spec, unit, SUM(qty) as total_qty,
-                       ROUND(SUM(total_price) / SUM(qty), 2) as avg_price,
-                       SUM(total_price) as total_price
-                FROM project_materials
-                WHERE project_id=?
-                GROUP BY name, spec
-                ORDER BY name
-            """, (project_id,)).fetchall()
-            return [dict(r) for r in rows]
-    except Exception as e:
-        logger.error(f"汇总项目物料失败: {project_id} - {e}")
-        return []
+    with get_connection() as conn:
+        rows = conn.execute("""
+            SELECT name, spec, unit, SUM(qty) as total_qty,
+                   ROUND(SUM(total_price) / SUM(qty), 2) as avg_price,
+                   SUM(total_price) as total_price
+            FROM project_materials
+            WHERE project_id=?
+            GROUP BY name, spec
+            ORDER BY name
+        """, (project_id,)).fetchall()
+        return [dict(r) for r in rows]
 
 
+@_db_error_handler(default_return=[])
 def get_project_materials_detail(project_id: str) -> List[Dict[str, Any]]:
     """获取项目物料领料明细（按时间倒序）"""
-    try:
-        with get_connection() as conn:
-            rows = conn.execute("""
-                SELECT id, project_id, name, spec, unit, qty, unit_price,
-                       total_price, batch, material_code, created_at
-                FROM project_materials
-                WHERE project_id=?
-                ORDER BY id DESC
-            """, (project_id,)).fetchall()
-            return [dict(r) for r in rows]
-    except Exception as e:
-        logger.error(f"查询项目物料明细失败: {project_id} - {e}")
-        return []
+    with get_connection() as conn:
+        rows = conn.execute("""
+            SELECT id, project_id, name, spec, unit, qty, unit_price,
+                   total_price, batch, material_code, created_at
+            FROM project_materials
+            WHERE project_id=?
+            ORDER BY id DESC
+        """, (project_id,)).fetchall()
+        return [dict(r) for r in rows]
 
 
+@_db_error_handler(default_return=0.0)
 def get_project_material_total(project_id: str) -> float:
     """计算项目物料总金额"""
-    try:
-        with get_connection() as conn:
-            row = conn.execute(
-                "SELECT COALESCE(SUM(total_price), 0) as total FROM project_materials WHERE project_id=?",
-                (project_id,)
-            ).fetchone()
-            return float(row["total"]) if row else 0.0
-    except Exception as e:
-        logger.error(f"计算项目物料总金额失败: {project_id} - {e}")
-        return 0.0
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT COALESCE(SUM(total_price), 0) as total FROM project_materials WHERE project_id=?",
+            (project_id,)
+        ).fetchone()
+        return float(row["total"]) if row else 0.0
 
 
 # ===== 新增 =====
@@ -112,19 +101,24 @@ def add_project_material_with_stockout(project_id: str, material_code: str,
                                         name: str, spec: str = "", unit: str = "",
                                         qty: float = 0, unit_price: float = 0,
                                         batch: str = "", operator: str = "",
-                                        location: str = "") -> bool:
+                                        location: str = "", date: str = None,
+                                        remark: str = "") -> bool:
     """一站式：记录项目领料 + 扣库存 + 记流水（原子操作）
 
     用事务包装三个操作：
     1. INSERT INTO project_materials
     2. UPDATE materials SET stock = stock - qty
     3. INSERT INTO stock_transactions
+
+    date/remark 可选：用于保留用户选择的业务日期与备注（默认取当前时间）。
     """
     if qty <= 0:
         logger.warning(f"领料数量必须大于0 (收到 {qty})")
         return False
 
     total_price = round(qty * unit_price, 2)
+    now = date or datetime.now().isoformat()
+    tx_remark = remark or batch or ""
     try:
         with get_connection() as conn:
             # 1. 检查库存是否充足
@@ -141,7 +135,6 @@ def add_project_material_with_stockout(project_id: str, material_code: str,
                 return False
 
             # 2. 写入 project_materials
-            now = datetime.now().isoformat()
             conn.execute("""
                 INSERT INTO project_materials
                     (project_id, name, spec, qty, unit, unit_price, total_price,
@@ -158,13 +151,19 @@ def add_project_material_with_stockout(project_id: str, material_code: str,
             )
 
             # 4. 写流水
-            conn.execute("""
-                INSERT INTO stock_transactions
-                    (material_code, type, qty, stock_before, stock_after,
-                     operator, project_id, remark, time, unit_price)
-                VALUES (?, 'out', ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (material_code, qty, stock_before, stock_after,
-                  operator, project_id, batch or "", now, unit_price))
+            record_stock_transaction(
+                conn,
+                material_code=material_code,
+                ttype="out",
+                qty=qty,
+                stock_before=stock_before,
+                stock_after=stock_after,
+                operator=operator,
+                project_id=project_id,
+                remark=tx_remark,
+                unit_price=unit_price,
+                time=now,
+            )
 
             conn.commit()
             logger.info(f"项目领料成功: {project_id} - {name}x{qty} @ ¥{unit_price}")
@@ -227,13 +226,17 @@ def update_project_material_qty(pm_id: int, new_qty: float) -> bool:
             ).fetchone()[0]
             stype = "out" if diff > 0 else "in"
             note = f"领料修改(增{diff})" if diff > 0 else f"领料修改(减{abs(diff)})"
-            conn.execute("""
-                INSERT INTO stock_transactions
-                    (material_code, type, qty, stock_before, stock_after,
-                     operator, project_id, remark, time, unit_price)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (material_code, stype, abs(diff),
-                  cur_stock + diff, cur_stock, "", "", note, now, unit_price))
+            record_stock_transaction(
+                conn,
+                material_code=material_code,
+                ttype=stype,
+                qty=abs(diff),
+                stock_before=cur_stock + diff,
+                stock_after=cur_stock,
+                remark=note,
+                unit_price=unit_price,
+                time=now,
+            )
 
             conn.commit()
             return True
@@ -272,13 +275,17 @@ def delete_project_material(pm_id: int) -> bool:
                 cur_stock = conn.execute(
                     "SELECT stock FROM materials WHERE code=?", (material_code,)
                 ).fetchone()[0]
-                conn.execute("""
-                    INSERT INTO stock_transactions
-                        (material_code, type, qty, stock_before, stock_after,
-                         operator, project_id, remark, time, unit_price)
-                    VALUES (?, 'in', ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (material_code, qty, cur_stock - qty, cur_stock,
-                      "", "", f"删除领料: {name}", now, unit_price))
+                record_stock_transaction(
+                    conn,
+                    material_code=material_code,
+                    ttype="in",
+                    qty=qty,
+                    stock_before=cur_stock - qty,
+                    stock_after=cur_stock,
+                    remark=f"删除领料: {name}",
+                    unit_price=unit_price,
+                    time=now,
+                )
 
             conn.commit()
             return True

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 项目成本总览 — 只读视图
 
@@ -28,12 +27,12 @@ from ui.widgets import create_standard_table, set_col_widths, populate_table, ad
 from utils.excel_style import (
     BORDER_THIN, BORDER_THIN_GRAY,
     FONT_TITLE, FONT_SECTION, FONT_SUBTITLE, FONT_BOLD_11,
-    FONT_BOLD, FONT_NORMAL, FONT_TOTAL, FONT_CAT,
+    FONT_BOLD, FONT_NORMAL, FONT_TOTAL, FONT_CAT, FONT_TITLE_ACCENT,
     FILL_HEADER_BLUE, FILL_HEADER_GREEN, FILL_TOTAL_GREEN,
     ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT,
-    write_headers, write_data_row, merge_title, set_col_widths, set_cell,
+    write_headers, write_data_row, merge_title,
+    set_col_widths as excel_set_col_widths, set_cell,
 )
-
 logger = logging.getLogger(__name__)
 
 
@@ -58,15 +57,9 @@ class CostTab(BaseTab):
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.addWidget(scroll)
 
-    def set_project(self, project: Optional[Project]):
-        super().set_project(project)
-
     def load_data(self):
         """加载项目成本数据并刷新界面"""
         self._clear_layout()
-        # 强制处理待删除 widget，防止新旧控件渲染叠加
-        from PySide6.QtWidgets import QApplication
-        QApplication.processEvents()
 
         if not self.project:
             self._content_layout.addWidget(QLabel("请先选择项目"))
@@ -109,14 +102,21 @@ class CostTab(BaseTab):
                 self._clear_sub_layout(item.layout())
 
     def _rebuild(self, project):
-        """完全重建界面 — 先清除再构建，确保不叠加。"""
+        """完全重建界面 — 先清除再构建，确保不叠加。
+
+        单次渲染只取一次聚合数据（get_project_cost_data），
+        向下传递，避免原实现每屏约 18 次查询。
+        """
         self._clear_layout()
+        from services.project_service import ProjectService
+        cost = ProjectService.get_project_cost_data(project.name)
+        eng, inter, misc = cost.eng_payments, cost.inter_payments, cost.misc_payments
         self._build_header(project)
-        self._build_summary_row(project)
-        self._build_material_section(project)
-        self._build_payment_section("工程付款", project.payments)
-        self._build_payment_section("居间人付款", project.inter_payments)
-        self._build_payment_section("杂项付款", project.misc_payments)
+        self._build_summary_row(project, cost)
+        self._build_material_section(project, cost)
+        self._build_payment_section("工程付款", eng)
+        self._build_payment_section("居间人付款", inter)
+        self._build_payment_section("杂项付款", misc)
         self._content_layout.addStretch()
 
     def _build_header(self, project):
@@ -135,12 +135,12 @@ class CostTab(BaseTab):
         header_row.addWidget(btn_export)
         self._content_layout.addLayout(header_row)
 
-    def _build_summary_row(self, project):
+    def _build_summary_row(self, project, cost):
         """顶部的汇总卡片行"""
-        mat_total = self._calc_material_total(project)
-        pay_total = self._calc_payment_total(project.payments)
-        inter_total = self._calc_payment_total(project.inter_payments)
-        misc_total = self._calc_payment_total(project.misc_payments)
+        mat_total = cost.material_total
+        pay_total = self._calc_payment_total(cost.eng_payments)
+        inter_total = self._calc_payment_total(cost.inter_payments)
+        misc_total = self._calc_payment_total(cost.misc_payments)
         grand_total = mat_total + pay_total + inter_total + misc_total
 
         card_style = (
@@ -189,8 +189,8 @@ class CostTab(BaseTab):
 
         self._content_layout.addLayout(row)
 
-    def _build_material_section(self, project):
-        """材料成本明细 — 从 project_materials 表读取领料汇总"""
+    def _build_material_section(self, project, cost):
+        """材料成本明细 — 从 services 层读取领料汇总"""
         group = QGroupBox("材料成本明细（施工领料记录）")
         group.setStyleSheet("""
             QGroupBox { font-weight:bold; font-size:12px; border:1px solid #d0d7de;
@@ -199,8 +199,7 @@ class CostTab(BaseTab):
         """)
         layout = QVBoxLayout(group)
 
-        from services.project_service import ProjectService
-        rows = ProjectService.get_project_materials_summary(project.name)
+        rows = cost.materials_summary
         if not rows:
             layout.addWidget(QLabel("暂无领料记录"))
             self._content_layout.addWidget(group)
@@ -296,12 +295,6 @@ class CostTab(BaseTab):
         self._content_layout.addWidget(group)
 
     @staticmethod
-    def _calc_material_total(project) -> float:
-        """计算材料总成本（从 project_materials 表读取）"""
-        from services.project_service import ProjectService
-        return ProjectService.get_project_material_total(project.name)
-
-    @staticmethod
     def _calc_payment_total(payments) -> float:
         """计算付款列表中实际付款金额的总和"""
         total = 0.0
@@ -334,13 +327,15 @@ class CostTab(BaseTab):
             wb = openpyxl.Workbook()
 
             from services.project_service import ProjectService
+            cost = ProjectService.get_project_cost_data(project.name)
+            eng, inter, misc = cost.eng_payments, cost.inter_payments, cost.misc_payments
 
             # 收集数据
-            mat_rows = ProjectService.get_project_materials_detail(project.name)
-            mat_total = ProjectService.get_project_material_total(project.name)
-            pay_total = self._calc_payment_total(project.payments)
-            inter_total = self._calc_payment_total(project.inter_payments)
-            misc_total = sum(p.get("amount", 0) or 0 for p in project.misc_payments)
+            mat_rows = cost.materials_detail
+            mat_total = cost.material_total
+            pay_total = self._calc_payment_total(eng)
+            inter_total = self._calc_payment_total(inter)
+            misc_total = sum(p.get("amount", 0) or 0 for p in misc)
             grand_total = mat_total + pay_total + inter_total + misc_total
             kw = getattr(project, 'kw', 0) or 0
 
@@ -364,7 +359,7 @@ class CostTab(BaseTab):
         """Sheet 1: 光伏材料及费用清单"""
         ws = wb.active
         ws.title = "光伏材料及费用清单"
-        set_col_widths(ws, {'A': 6, 'B': 26, 'C': 20, 'D': 7,
+        excel_set_col_widths(ws, {'A': 6, 'B': 26, 'C': 20, 'D': 7,
                              'E': 10, 'F': 12, 'G': 16, 'H': 20})
 
         row = 1
@@ -443,7 +438,7 @@ class CostTab(BaseTab):
                                        inter_total, misc_total, grand_total, kw):
         """Sheet 2: 成本核算对照"""
         ws = wb.create_sheet("成本核算对照")
-        set_col_widths(ws, {'A': 6, 'B': 26, 'C': 14, 'D': 16, 'E': 14, 'F': 30})
+        excel_set_col_widths(ws, {'A': 6, 'B': 26, 'C': 14, 'D': 16, 'E': 14, 'F': 30})
 
         row = 1
         merge_title(ws, row, 1, 6, f"{project.name} 成本核算对照", font=FONT_SUBTITLE)
@@ -492,10 +487,8 @@ class CostTab(BaseTab):
     def _write_sheet3_cost_dashboard(self, wb, project, mat_total, pay_total,
                                       inter_total, misc_total, grand_total, kw):
         """Sheet 3: 费用汇总看板"""
-        from openpyxl.styles import Font as XlFont
-
         ws = wb.create_sheet("费用汇总看板")
-        set_col_widths(ws, {'A': 26, 'B': 16, 'C': 10, 'D': 26})
+        excel_set_col_widths(ws, {'A': 26, 'B': 16, 'C': 10, 'D': 26})
 
         row = 1
         merge_title(ws, row, 1, 4, "光伏项目费用汇总看板", font=FONT_SECTION)
@@ -536,13 +529,13 @@ class CostTab(BaseTab):
             per_watt = round(grand_total / wp_total, 2) if wp_total > 0 else 0
             set_cell(ws, row, 1, "折合单价")
             set_cell(ws, row, 2, f"{per_watt} 元/Wp",
-                     font=XlFont(bold=True, color="1a237e", size=12))
+                     font=FONT_TITLE_ACCENT)
             ws.merge_cells(start_row=row, start_column=2, end_row=row, end_column=3)
 
     def _write_sheet4_stockout(self, wb, mat_rows, mat_total):
         """Sheet 4: 出库单对照"""
         ws = wb.create_sheet("出库单对照")
-        set_col_widths(ws, {'A': 26, 'B': 20, 'C': 7, 'D': 10, 'E': 12, 'F': 14})
+        excel_set_col_widths(ws, {'A': 26, 'B': 20, 'C': 7, 'D': 10, 'E': 12, 'F': 14})
 
         row = 1
         merge_title(ws, row, 1, 6, "材料出库单 — 原始数据", font=FONT_BOLD_11)

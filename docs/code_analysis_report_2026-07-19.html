@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>光伏智云管理系统 — 全域代码分析报告</title>
+<style>
+  :root {
+    --p0: #dc2626; --p1: #ea580c; --p2: #ca8a04; --p3: #6366f1;
+    --ok: #16a34a; --bg: #0f172a; --card: #1e293b; --border: #334155;
+    --text: #e2e8f0; --dim: #94a3b8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+         background: var(--bg); color: var(--text); line-height: 1.6; padding: 0; }
+  .header { background: linear-gradient(135deg, #1e293b, #0f172a);
+            padding: 40px 48px; border-bottom: 2px solid var(--border); }
+  .header h1 { font-size: 28px; font-weight: 700; }
+  .header .subtitle { color: var(--dim); margin-top: 8px; font-size: 14px; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 32px 48px; }
+
+  /* Summary Bar */
+  .summary-row { display: flex; gap: 16px; margin-bottom: 32px; flex-wrap: wrap; }
+  .summary-card { flex: 1; min-width: 140px; background: var(--card);
+                  border: 1px solid var(--border); border-radius: 12px;
+                  padding: 20px; text-align: center; }
+  .summary-card .num { font-size: 32px; font-weight: 700; }
+  .summary-card .label { font-size: 12px; color: var(--dim); margin-top: 4px; }
+  .summary-card.p0 .num { color: var(--p0); }
+  .summary-card.p1 .num { color: var(--p1); }
+  .summary-card.p2 .num { color: var(--p2); }
+  .summary-card.ok .num { color: var(--ok); }
+
+  /* Section */
+  .section { margin-bottom: 40px; }
+  .section-title { font-size: 20px; font-weight: 600; margin-bottom: 16px;
+                   padding-bottom: 8px; border-bottom: 2px solid var(--border); }
+  .section-title .badge { display: inline-block; font-size: 11px; font-weight: 600;
+                          padding: 2px 8px; border-radius: 4px; margin-left: 8px;
+                          vertical-align: middle; }
+
+  /* Cards */
+  .issue-card { background: var(--card); border: 1px solid var(--border);
+                border-radius: 12px; padding: 24px; margin-bottom: 16px;
+                border-left: 4px solid var(--dim); }
+  .issue-card.p0 { border-left-color: var(--p0); }
+  .issue-card.p1 { border-left-color: var(--p1); }
+  .issue-card.p2 { border-left-color: var(--p2); }
+  .issue-card.p3 { border-left-color: var(--p3); }
+  .issue-card.ok { border-left-color: var(--ok); }
+
+  .issue-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+  .issue-title { font-size: 16px; font-weight: 600; }
+  .issue-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+  .tag-p0 { background: #450a0a; color: #fca5a5; }
+  .tag-p1 { background: #431407; color: #fdba74; }
+  .tag-p2 { background: #422006; color: #fde68a; }
+  .tag-p3 { background: #1e1b4b; color: #c7d2fe; }
+  .tag-ok { background: #052e16; color: #bbf7d0; }
+
+  .issue-meta { font-size: 13px; color: var(--dim); margin-bottom: 12px; }
+  .issue-meta code { background: #334155; padding: 1px 6px; border-radius: 3px;
+                     font-size: 12px; }
+  .issue-body p { margin-bottom: 8px; font-size: 14px; }
+  .issue-body .solution { background: #0f172a; border-radius: 8px; padding: 12px 16px;
+                           margin-top: 8px; border-left: 3px solid var(--ok); }
+  .issue-body .solution strong { color: var(--ok); }
+  .issue-body .before-after { display: flex; gap: 16px; margin-top: 8px; }
+  .issue-body .before-after > div { flex: 1; background: #0f172a;
+                                     border-radius: 8px; padding: 10px 14px; font-size: 13px; }
+  .issue-body .before-after .before { border-left: 3px solid var(--p0); }
+  .issue-body .before-after .after { border-left: 3px solid var(--ok); }
+
+  .strength { display: inline-block; font-size: 11px; font-weight: 600;
+              padding: 2px 10px; border-radius: 10px; margin-top: 8px; }
+  .strength-strong { background: #450a0a; color: #fca5a5; }
+  .strength-explore { background: #422006; color: #fde68a; }
+  .strength-guess { background: #1e1b4b; color: #c7d2fe; }
+
+  /* Stats table */
+  .stats-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 12px 0; }
+  .stats-table th, .stats-table td { padding: 8px 12px; text-align: left;
+                                      border-bottom: 1px solid var(--border); }
+  .stats-table th { color: var(--dim); font-weight: 600; font-size: 12px;
+                    text-transform: uppercase; letter-spacing: 0.5px; }
+  .stats-table tr:hover { background: #1e293b; }
+  .bar-cell { display: flex; align-items: center; gap: 8px; }
+  .bar-cell .bar { height: 10px; border-radius: 5px; background: var(--border); flex: 1; max-width: 120px; }
+  .bar-cell .bar-fill { height: 100%; border-radius: 5px; }
+
+  .footer { text-align: center; padding: 24px; color: var(--dim); font-size: 12px; border-top: 1px solid var(--border); }
+  @media (max-width: 768px) { .container { padding: 16px; } .summary-card { min-width: 100px; } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🏗️ 光伏智云管理系统 — 全域代码分析报告</h1>
+  <div class="subtitle">生成日期: 2026-07-19 | 方法: Matt Pocock 工程方法论 — 模块 E (架构优化)</div>
+</div>
+
+<div class="container">
+
+<!-- Summary -->
+<div class="summary-row">
+  <div class="summary-card p0"><div class="num">4</div><div class="label">P0 阻塞</div></div>
+  <div class="summary-card p1"><div class="num">8</div><div class="label">P1 重要</div></div>
+  <div class="summary-card p2"><div class="num">6</div><div class="label">P2 建议</div></div>
+  <div class="summary-card p3"><div class="num">5</div><div class="label">P3 信息</div></div>
+  <div class="summary-card ok"><div class="num">7</div><div class="label">优秀实践 ✅</div></div>
+</div>
+<div class="summary-row">
+  <div class="summary-card"><div class="num" style="color:var(--text)">5,441</div><div class="label">Tab 层行数</div></div>
+  <div class="summary-card"><div class="num" style="color:var(--text)">4,062</div><div class="label">Service 层行数</div></div>
+  <div class="summary-card"><div class="num" style="color:var(--text)">1,763</div><div class="label">DB 层行数</div></div>
+  <div class="summary-card"><div class="num" style="color:var(--text)">70%</div><div class="label">测试覆盖率</div></div>
+  <div class="summary-card"><div class="num" style="color:var(--text)">620</div><div class="label">全量测试通过</div></div>
+</div>
+
+<!-- ==================== P0 ==================== -->
+<div class="section">
+<h2 class="section-title">🔴 P0 — 阻塞级问题 <span class="badge" style="background:#450a0a;color:#fca5a5;">必须立即处理</span></h2>
+
+<div class="issue-card p0">
+  <div class="issue-header">
+    <div class="issue-title">1. storage/file_storage.py — 160 行完全未被使用的死代码</div>
+    <span class="issue-tag tag-p0">P0</span>
+  </div>
+  <div class="issue-meta">📁 <code>storage/file_storage.py</code> · 📁 <code>storage/__init__.py</code></div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：<code>FileStorageError</code>、<code>allowed_file()</code>、<code>safe_join()</code> 等完整定义但整个项目零引用。覆盖测试 0%，搜索无导入。</p>
+    <div class="solution">
+      <strong>方案</strong>：确认该模块是否为预留代码。否 → 删除 <code>storage/</code> 目录。是 → 删除或实现接入并补测试。
+    </div>
+    <span class="strength strength-strong">推荐强度: 强烈</span>
+  </div>
+</div>
+
+<div class="issue-card p0">
+  <div class="issue-header">
+    <div class="issue-title">2. test_project_service.py 直接操作真实生产数据库</div>
+    <span class="issue-tag tag-p0">P0</span>
+  </div>
+  <div class="issue-meta">📁 <code>tests/test_project_service.py</code></div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：<code>test_project_service.py</code> 使用 <code>ProjectService()</code> 直接读写真实 <code>pv_data.db</code>，<strong>完全不使用任何临时数据库 fixture</strong>。运行测试会污染/破坏生产数据。</p>
+    <div class="solution">
+      <strong>方案</strong>：注入 <code>temp_db</code> fixture，使用 <code>DB_PATH</code> monkeypatch 指向临时路径。
+    </div>
+    <span class="strength strength-strong">推荐强度: 强烈</span>
+  </div>
+</div>
+
+<div class="issue-card p0">
+  <div class="issue-header">
+    <div class="issue-title">3. DB 层约 32 处 `except Exception` 吞噬错误</div>
+    <span class="issue-tag tag-p0">P0</span>
+  </div>
+  <div class="issue-meta">📁 <code>db/materials.py</code> · <code>db/project_materials.py</code> · <code>db/projects.py</code> · <code>db/schema.py</code> · <code>db/pool.py</code> 等</div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：整个 <code>db/</code> 层几乎所有函数使用 <code>try:/except Exception as e: logger.error(...); return ...</code> 模式。无法区分"记录不存在"、"约束违反"、"连接失败"等不同错误类型。</p>
+    <p>关键风险：<code>db/pool.py:68,85</code> 数据库连接失败被吞噬；<code>db/schema.py:173,191</code> 迁移失败静默。</p>
+    <div class="solution">
+      <strong>方案</strong>：对"记录不存在"返回 None；对"约束违反"提高日志级别并向上抛；对"连接失败"向上传播。抽取公共装饰器 <code>@_db_error_handler</code> 消除 30+ 处重复模板。
+    </div>
+    <div class="before-after">
+      <div class="before"><strong>Before:</strong><br>每次: try/except 6 行模板，重复 30+ 次</div>
+      <div class="after"><strong>After:</strong><br><code>@_db_error_handler(ret_none_on_missing=True)</code><br>1 行装饰器</div>
+    </div>
+    <span class="strength strength-strong">推荐强度: 强烈</span>
+  </div>
+</div>
+
+<div class="issue-card p0">
+  <div class="issue-header">
+    <div class="issue-title">4. services/project_service.py 备份/恢复功能零测试覆盖</div>
+    <span class="issue-tag tag-p0">P0</span>
+  </div>
+  <div class="issue-meta">📁 <code>services/project_service.py:134-199</code> · <code>tests/test_project_service.py</code></div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：<code>manual_backup()</code>、<code>restore_backup()</code>、<code>backup_database()</code>、<code>check_database_integrity()</code> — 4 个数据安全关键函数，零测试。</p>
+    <div class="solution">
+      <strong>方案</strong>：使用临时文件 fixture 编写测试，模拟备份→删除→恢复全流程。
+    </div>
+    <span class="strength strength-strong">推荐强度: 强烈</span>
+  </div>
+</div>
+</div>
+
+<!-- ==================== P1 ==================== -->
+<div class="section">
+<h2 class="section-title">🟠 P1 — 重要级问题 <span class="badge" style="background:#431407;color:#fdba74;">建议本轮修复</span></h2>
+
+<div class="issue-card p1">
+  <div class="issue-header">
+    <div class="issue-title">5. ProjectService 纯透传方法接口膨胀</div>
+    <span class="issue-tag tag-p1">P1</span>
+  </div>
+  <div class="issue-meta">📁 <code>services/project_service.py:222-243</code></div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：<code>get_materials_stats()</code>、<code>get_project_materials_summary()</code>、<code>get_project_materials_detail()</code>、<code>get_project_material_total()</code> — 4 个方法全部是纯透传（一行 <code>return</code> 直调 db 层）。<strong>浅模块的典型症状</strong>。</p>
+    <div class="solution">
+      <strong>方案</strong>：删除这 4 个透传方法，调用者直接 <code>from db import ...</code>。ProjectService 只保留有业务逻辑的复合操作。
+    </div>
+    <div class="before-after">
+      <div class="before"><strong>Before:</strong><br>4 个 1 行透传方法，接口膨胀到 15+ 个 public 方法</div>
+      <div class="after"><strong>After:</strong><br>仅 ~10 个有实质逻辑的方法，接口收缩 30%</div>
+    </div>
+    <span class="strength strength-explore">推荐强度: 值得探索</span>
+  </div>
+</div>
+
+<div class="issue-card p1">
+  <div class="issue-header">
+    <div class="issue-title">6. ExportService 7 个导出函数共享相同 try/except 模板</div>
+    <span class="issue-tag tag-p1">P1</span>
+  </div>
+  <div class="issue-meta">📁 <code>services/export_service.py</code></div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：7 个导出函数重复相同的 <code>_ensure_library</code> + <code>_ensure_dirs</code> + <code>try/except</code> 模式。修改任何导出流程必须同步更新 7 处。</p>
+    <div class="solution">
+      <strong>方案</strong>：抽取 <code>Template Method</code> 模式——一个 <code>_export_wrapper(fn)</code> 装饰器或基类方法处理通用逻辑，各导出函数只实现业务差异部分。
+    </div>
+    <span class="strength strength-explore">推荐强度: 值得探索</span>
+  </div>
+</div>
+
+<div class="issue-card p1">
+  <div class="issue-header">
+    <div class="issue-title">7. 58 处 `getattr()` 动态属性访问 — 类型不安全</div>
+    <span class="issue-tag tag-p1">P1</span>
+  </div>
+  <div class="issue-meta">📁 <code>tabs/payment/payment_batch_helper.py</code> · <code>tabs/tankan_tab/huyong_mixin.py</code> · <code>services/export_service.py</code> 等</div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：<code>getattr(self.parent, "project", None)</code> 模式在 <code>payment_batch_helper.py</code> 中大量使用。运行时静默返回 None，无类型检查。滥用 <code>getattr</code> 表明接口契约缺失。</p>
+    <div class="solution">
+      <strong>方案</strong>：为 Mixin 宿主定义 Protocol 类（如 <code>PaymentTabProtocol</code> 已在 base_tab.py 定义但未在 Mixin 中使用），替代 <code>getattr</code>。
+    </div>
+    <span class="strength strength-explore">推荐强度: 值得探索</span>
+  </div>
+</div>
+
+<div class="issue-card p1">
+  <div class="issue-header">
+    <div class="issue-title">8. handlers/export_handler.py 覆盖率 0% + 动态调用安全风险</div>
+    <span class="issue-tag tag-p1">P1</span>
+  </div>
+  <div class="issue-meta">📁 <code>handlers/export_handler.py:188-193</code></div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：<code>getattr(module, func_name)</code> 动态调用，102 行代码零测试覆盖。</p>
+    <div class="solution">
+      <strong>方案</strong>：用显式映射字典替代 <code>getattr</code>，添加基础测试验证路由正确性。
+    </div>
+    <span class="strength strength-explore">推荐强度: 值得探索</span>
+  </div>
+</div>
+
+<div class="issue-card p1">
+  <div class="issue-header">
+    <div class="issue-title">9. 数据库文件名/路径硬编码散落在 8 个文件中</div>
+    <span class="issue-tag tag-p1">P1</span>
+  </div>
+  <div class="issue-meta">📁 <code>config/__init__.py</code> · <code>db/pool.py</code> · <code>db/schema.py</code> · <code>services/project_service.py</code> 等</div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：<code>"pv_data.db"</code> 出现在 <code>db/pool.py:23</code>、<code>services/project_service.py</code> 7 次、<code>db/schema.py</code>、<code>launcher.py</code> 等多处。修改文件名需改 8+ 文件。</p>
+    <div class="solution">
+      <strong>方案</strong>：全部统一在 <code>config/__init__.py</code> 中定义，各处 <code>from config import DB_PATH</code>。
+    </div>
+    <span class="strength strength-explore">推荐强度: 值得探索</span>
+  </div>
+</div>
+
+<div class="issue-card p1">
+  <div class="issue-header">
+    <div class="issue-title">10. test_db_pool.py 重复的 TestPoolStatistics 类</div>
+    <span class="issue-tag tag-p1">P1</span>
+  </div>
+  <div class="issue-meta">📁 <code>tests/test_db_pool.py:284-291</code> 和 <code>:357</code></div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：<code>TestPoolStatistics</code> 类被定义了两次（第 284 行和第 357 行），第一个类的 <code>test_stats_after_operations</code> 实际上永不被执行。</p>
+    <div class="solution">
+      <strong>方案</strong>：删除第 284 行的重复定义，合并测试方法到第 357 行的正式类中。
+    </div>
+    <span class="strength strength-strong">推荐强度: 强烈</span>
+  </div>
+</div>
+
+<div class="issue-card p1">
+  <div class="issue-header">
+    <div class="issue-title">11. `make_test_project` 和 `sample_project` 重复的测试数据</div>
+    <span class="issue-tag tag-p1">P1</span>
+  </div>
+  <div class="issue-meta">📁 <code>tests/test_json_to_sqlite.py:61-185</code> · <code>tests/conftest.py:87-99</code></div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：两套测试数据创建方式，返回不同类型（dict vs Project 对象），维护两套数据意味着修改项目结构时需同步更新两处。</p>
+    <div class="solution">
+      <strong>方案</strong>：统一为使用 <code>sample_project</code> fixture（返回 Project 对象），需要 dict 时 <code>project.to_dict()</code>。
+    </div>
+    <span class="strength strength-explore">推荐强度: 值得探索</span>
+  </div>
+</div>
+
+<div class="issue-card p1">
+  <div class="issue-header">
+    <div class="issue-title">12. utils/__init__.py 中 4 个 [Legacy] 函数未迁移</div>
+    <span class="issue-tag tag-p1">P1</span>
+  </div>
+  <div class="issue-meta">📁 <code>utils/__init__.py:131-171</code> · <code>services/export_service.py:246</code></div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：<code>get_excel_styles()</code>、<code>apply_header_style()</code>、<code>apply_data_row()</code>、<code>set_col_widths()</code> 标记为 [Legacy] 但仍在 <code>export_service.py</code> 中使用。推荐改用 <code>utils/excel_style.py</code> 的独立常量方案。</p>
+    <div class="solution">
+      <strong>方案</strong>：将 <code>export_service.py</code> 中的引用迁移到 <code>utils/excel_style.py</code>，然后删除 Legacy 函数。
+    </div>
+    <span class="strength strength-explore">推荐强度: 值得探索</span>
+  </div>
+</div>
+</div>
+
+<!-- ==================== P2 ==================== -->
+<div class="section">
+<h2 class="section-title">🟡 P2 — 建议改进 <span class="badge" style="background:#422006;color:#fde68a;">可后续优化</span></h2>
+
+<div class="issue-card p2">
+  <div class="issue-header">
+    <div class="issue-title">13. 58 个文件的 `# -*- coding: utf-8 -*-` 注释（Python 3 冗余）</div>
+    <span class="issue-tag tag-tag">P2</span>
+  </div>
+  <div class="issue-meta">📁 全部 58 个 .py 文件</div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：Python 3 默认 UTF-8，此注释纯属冗余。</p>
+    <div class="solution"><strong>方案</strong>：批量删除。可用 <code>sed</code> 或 Python 脚本全局替换。</div>
+    <span class="strength strength-guess">推荐强度: 猜测</span>
+  </div>
+</div>
+
+<div class="issue-card p2">
+  <div class="issue-header">
+    <div class="issue-title">14. 150+ 处硬编码颜色值 — 缺乏统一主题</div>
+    <span class="issue-tag tag-tag">P2</span>
+  </div>
+  <div class="issue-meta">📁 <code>tabs/*.py</code> · <code>services/*.py</code> · <code>ui/widgets.py</code></div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：颜色值 <code>#58a6ff</code>、<code>#dc2626</code>、<code>#1a237e</code> 等在 10+ 个文件中硬编码。修改主题色需全局搜索替换。</p>
+    <div class="solution"><strong>方案</strong>：将颜色常量统一到 <code>styles/theme.py</code>，各模块 <code>from styles.theme import COLOR_*</code>。</div>
+    <span class="strength strength-guess">推荐强度: 猜测</span>
+  </div>
+</div>
+
+<div class="issue-card p2">
+  <div class="issue-header">
+    <div class="issue-title">15. OverviewExport 混合 HTML + PIL 渲染逻辑在同一文件</div>
+    <span class="issue-tag tag-p2">P2</span>
+  </div>
+  <div class="issue-meta">📁 <code>services/overview_export.py</code>（718 行）</div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：HTML 模板拼串（200+ 行）和 PIL 绘图（300+ 行）在同一文件中。修改 CSS 样式会触发 PNG 渲染器的版本耦合。</p>
+    <div class="solution"><strong>方案</strong>：拆分为 <code>overview_html_renderer.py</code> 和 <code>overview_png_renderer.py</code>，共享 <code>project_card()</code> 数据源。</div>
+    <span class="strength strength-guess">推荐强度: 猜测</span>
+  </div>
+</div>
+
+<div class="issue-card p2">
+  <div class="issue-header">
+    <div class="issue-title">16. ProfitService 16 个参数的 calculate 方法</div>
+    <span class="issue-tag tag-p2">P2</span>
+  </div>
+  <div class="issue-meta">📁 <code>services/profit_service.py:109</code></div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：<code>calculate()</code> 方法接收 16 个参数，调用方必须理解每个参数的含义。接口面积过大，使用易错。</p>
+    <div class="solution"><strong>方案</strong>：抽取 <code>ProfitCalcParams</code> dataclass 封装计算参数，接口缩小为 <code>calculate(params: ProfitCalcParams)</code>。</div>
+    <span class="strength strength-explore">推荐强度: 值得探索</span>
+  </div>
+</div>
+
+<div class="issue-card p2">
+  <div class="issue-header">
+    <div class="issue-title">17. tab 层直接 import services 内部函数 — 耦合度高</div>
+    <span class="issue-tag tag-p2">P2</span>
+  </div>
+  <div class="issue-meta">📁 <code>tabs/overview_tab.py</code> → <code>services/kanban_engine</code> · <code>tabs/kanban_tab.py</code> → <code>services/kanban_service</code></div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：Tab 层直接 import <code>kanban_engine</code> 的内部函数（<code>STAGES</code>、<code>project_card</code> 等），耦合到 services 层的内部细节。删除测试：删除 <code>kanban_engine</code> 中的单个函数会影响到 3+ Tab 和 2+ 服务模块。</p>
+    <div class="solution"><strong>方案</strong>：为 <code>kanban_engine</code> 创建统一的 Facade 入口，Tab 只依赖少数导出函数。</div>
+    <span class="strength strength-explore">推荐强度: 值得探索</span>
+  </div>
+</div>
+
+<div class="issue-card p2">
+  <div class="issue-header">
+    <div class="issue-title">18. 测试中使用 100% Mock 的 PaymentBatchHelper 测试</div>
+    <span class="issue-tag tag-p2">P2</span>
+  </div>
+  <div class="issue-meta">📁 <code>tests/test_payment_batch_helper.py</code></div>
+  <div class="issue-body">
+    <p><strong>问题</strong>：所有依赖都是 <code>MagicMock()</code>，测试验证的是 Mock 调用了什么而非真实交互。虽然 GUI 代码测试有此限制，但目前是完全的"mock 测试"。</p>
+    <div class="solution"><strong>方案</strong>：将 DB 层的 CRUD 逻辑抽取为可独立测试的纯函数。</div>
+    <span class="strength strength-guess">推荐强度: 猜测</span>
+  </div>
+</div>
+
+</div>
+
+<!-- ==================== P3 ==================== -->
+<div class="section">
+<h2 class="section-title">🟣 P3 — 信息级观察 <span class="badge" style="background:#1e1b4b;color:#c7d2fe;">仅供参考</span></h2>
+
+<div class="issue-card p3">
+  <div class="issue-header">
+    <div class="issue-title">19. conftest.py 中 3 个 fixture 仅在单文件使用</div>
+    <span class="issue-tag tag-p3">P3</span>
+  </div>
+  <div class="issue-meta">📁 <code>tests/conftest.py:54</code> (project_root) · <code>:148</code> (qapp) · <code>:125</code> (mock_event_bus)</div>
+  <div class="issue-body"><p><strong>建议</strong>：迁移到各自的测试文件中，减少全局 conftest 的认知负担。</p><span class="strength strength-guess">推荐强度: 猜测</span></div>
+</div>
+
+<div class="issue-card p3">
+  <div class="issue-header">
+    <div class="issue-title">20. config 包有运行时副作用（模块加载时读文件）</div>
+    <span class="issue-tag tag-p3">P3</span>
+  </div>
+  <div class="issue-meta">📁 <code>config/__init__.py:24</code> — <code>STYLE_SHEET = get_style_sheet()</code></div>
+  <div class="issue-body"><p><strong>建议</strong>：改为惰性加载，<code>get_style_sheet()</code> 在首次调用时读取文件。</p><span class="strength strength-guess">推荐强度: 猜测</span></div>
+</div>
+
+<div class="issue-card p3">
+  <div class="issue-header">
+    <div class="issue-title">21. `temp_db` 和 `isolate_db` fixture 功能重复</div>
+    <span class="issue-tag tag-p3">P3</span>
+  </div>
+  <div class="issue-meta">📁 <code>tests/conftest.py:60</code> · <code>tests/test_json_to_sqlite.py:31</code></div>
+  <div class="issue-body"><p><strong>建议</strong>：统一为一个 <code>temp_db</code> fixture，所有测试共享。</p><span class="strength strength-guess">推荐强度: 猜测</span></div>
+</div>
+
+<div class="issue-card p3">
+  <div class="issue-header">
+    <div class="issue-title">22. Tab 层 by-pass 直接读 DB（可接受但值得关注）</div>
+    <span class="issue-tag tag-p3">P3</span>
+  </div>
+  <div class="issue-meta">📁 <code>tabs/device_tab.py:23</code> · <code>tabs/inventory_tab/stock_io_mixin.py:51,150</code></div>
+  <div class="issue-body"><p><strong>建议</strong>：读取 by-pass 可接受。但 <code>stock_io_mixin.py:150</code> 直接执行 SQL 写入绕过了 <code>InventoryService</code> 的校验层。</p><span class="strength strength-guess">推荐强度: 猜测</span></div>
+</div>
+
+<div class="issue-card p3">
+  <div class="issue-header">
+    <div class="issue-title">23. 测试运行总时长 34.96s，数据库 fixture 逐函数重建</div>
+    <span class="issue-tag tag-p3">P3</span>
+  </div>
+  <div class="issue-meta">📁 所有使用 <code>temp_db</code> 的测试文件</div>
+  <div class="issue-body"><p><strong>建议</strong>：将只读测试的 fixture 改为 <code>scope="module"</code>，预估可节省 10-15 秒。</p><span class="strength strength-guess">推荐强度: 猜测</span></div>
+</div>
+
+</div>
+
+<!-- ==================== 优秀实践 ==================== -->
+<div class="section">
+<h2 class="section-title">✅ 优秀实践 — 值得保持 <span class="badge" style="background:#052e16;color:#bbf7d0;">7 项</span></h2>
+
+<div class="issue-card ok">
+  <div class="issue-header"><div class="issue-title">🌈 InventoryService 深度认知 — 主动移除透传方法</div></div>
+  <div class="issue-body"><p>注释明确声明"纯透传查询方法已移除"，225 行只保留有业务逻辑的操作（校验、复合事务）。是所有 Service 的标杆。</p></div>
+</div>
+
+<div class="issue-card ok">
+  <div class="issue-header"><div class="issue-title">🌈 DB 层严格的分层隔离</div></div>
+  <div class="issue-body"><p>DB 层零越界依赖。无任何 <code>from tabs/ui/services/models</code> 的导入。只依赖标准库 + <code>db.pool</code>。</p></div>
+</div>
+
+<div class="issue-card ok">
+  <div class="issue-header"><div class="issue-title">🌈 KanbanEngine 作为"单一事实来源"</div></div>
+  <div class="issue-body"><p>所有看板派生数据通过 <code>project_card()</code> 集中计算，overview_tab、kanban_tab、overview_export（两个渲染器）都消费同一数据源。</p></div>
+</div>
+
+<div class="issue-card ok">
+  <div class="issue-header"><div class="issue-title">🌈 Tab 层 Mixin 组合模式</div></div>
+  <div class="issue-body"><p>TankanTab（HuyongMixin + GongshangMixin）和 PaymentTab（3 个 Mixin）通过组合而非继承复用代码。每个 Mixin 职责单一。</p></div>
+</div>
+
+<div class="issue-card ok">
+  <div class="issue-header"><div class="issue-title">🌈 test_tab_interface.py — 契约测试典范</div></div>
+  <div class="issue-body"><p>22 个测试，通过 <code>ABCMeta</code> + 参数化 + fixture 验证 10 个 Tab 的接口一致性。是全局测试质量最高的文件之一。</p></div>
+</div>
+
+<div class="issue-card ok">
+  <div class="issue-header"><div class="issue-title">🌈 TabManager 懒加载设计</div></div>
+  <div class="issue-body"><p>10 个 Tab 按需动态 import + 首次使用时实例化，启动时只导入当前 Tab。接口 6 个方法封装完整生命周期。</p></div>
+</div>
+
+<div class="issue-card ok">
+  <div class="issue-header"><div class="issue-title">🌈 Models 层的旧格式兼容</div></div>
+  <div class="issue-body"><p><code>Project.from_dict()</code> 中 80 行兼容逻辑自动处理旧 JSON 格式的字段映射，新代码无需关心迁移历史。</p></div>
+</div>
+
+</div>
+
+<!-- ==================== 改进路线图 ==================== -->
+<div class="section">
+<h2 class="section-title">🗺️ 建议改进路线图</h2>
+
+<div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px;">
+
+<p style="margin-bottom:16px;font-size:14px;">按 <strong>投入产出比</strong> 排序的改进路线：</p>
+
+<table class="stats-table">
+<tr><th>步骤</th><th>内容</th><th>工作量</th><th>收益</th><th>安全影响</th></tr>
+<tr>
+  <td>1</td>
+  <td>修复 <code>test_project_service.py</code> 用真实生产数据库</td>
+  <td>🟢 小（1 文件）</td>
+  <td>消除数据安全风险</td>
+  <td>🔴 P0</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td>删除 <code>storage/file_storage.py</code>（160 行死代码）</td>
+  <td>🟢 小（2 文件）</td>
+  <td>减少维护负担</td>
+  <td>🔴 P0</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td>修复 <code>test_db_pool.py</code> 重复 TestPoolStatistics 类</td>
+  <td>🟢 小（1 文件）</td>
+  <td>修复被静默跳过的测试</td>
+  <td>🟠 P1</td>
+</tr>
+<tr>
+  <td>4</td>
+  <td>为 <code>project_service.py</code> backup/restore 补测试</td>
+  <td>🟡 中（1 文件）</td>
+  <td>消除数据安全功能盲区</td>
+  <td>🔴 P0</td>
+</tr>
+<tr>
+  <td>5</td>
+  <td>ProjectService 删除 4 个透传方法</td>
+  <td>🟢 小（2 文件）</td>
+  <td>接口收缩 30%</td>
+  <td>🟠 P1</td>
+</tr>
+<tr>
+  <td>6</td>
+  <td>DB 层 try/except 模板 → 公共装饰器</td>
+  <td>🟡 中（6 文件）</td>
+  <td>消除 30+ 处重复，错误区分度提升</td>
+  <td>🔴 P0</td>
+</tr>
+<tr>
+  <td>7</td>
+  <td>ExportService 导出函数模板方法抽取</td>
+  <td>🟡 中（2 文件）</td>
+  <td>减少 70% 重复模板</td>
+  <td>🟠 P1</td>
+</tr>
+<tr>
+  <td>8</td>
+  <td>数据库路径统一到 config</td>
+  <td>🟢 小（3 文件）</td>
+  <td>配置集中管理</td>
+  <td>🟠 P1</td>
+</tr>
+<tr>
+  <td>9</td>
+  <td>58 个文件删除 <code># -*- coding: utf-8 -*-</code></td>
+  <td>🟢 小（批量脚本）</td>
+  <td>58 行冗余消失</td>
+  <td>🟡 P2</td>
+</tr>
+</table>
+
+</div>
+</div>
+
+<div class="footer">
+  光伏智云管理系统 · 代码分析报告 · 2026-07-19 · 方法: Matt Pocock 工程方法论
+</div>
+
+</div>
+</body>
+</html>

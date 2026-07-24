@@ -116,10 +116,6 @@ class TankanTab(HuyongMixin, GongshangMixin, BaseTab):
         else:
             self._load_gongshang_data()
 
-    def set_project(self, project):
-        self.project = project
-        self.load_data()
-
     def update_mode(self):
         """公共接口：切换踏勘模式（供 EventBus 等外部调用）"""
         self._update_tankan_mode()

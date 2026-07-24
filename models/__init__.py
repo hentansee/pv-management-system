@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 数据模型统一导出
 
@@ -13,6 +12,5 @@ from models.tankan import (
 )
 from models.domain import (
     CustomerInfo, CompanyInfo, BankInfo, ProjectProgress,
-    LoadConfig, FileCategory,
 )
 from models.project import Project

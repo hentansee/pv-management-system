@@ -10,7 +10,7 @@ import os
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QScrollArea, QFrame, QFormLayout,
     QSpinBox, QDoubleSpinBox, QGroupBox, QLabel, QPushButton,
-    QTableWidget, QTableWidgetItem, QProgressBar, QHeaderView, QAbstractItemView,
+    QTableWidget, QProgressBar, QHeaderView, QAbstractItemView,
     QDialog, QFileDialog, QLineEdit,
 )
 from PySide6.QtCore import Qt
@@ -21,7 +21,7 @@ from tabs.payment.payment_batch_helper import PaymentBatchHelper
 from tabs.payment.payment_excel_helper import (
     HAS_OPENPYXL, FONT_TITLE, FONT_BOLD, FONT_NORMAL,
     ALIGN_CENTER, ALIGN_LEFT, BORDER_ALL,
-    make_header_fill, make_title_fill, apply_cell,
+    make_header_fill, make_title_fill,
 )
 
 
@@ -32,6 +32,15 @@ class EngineeringPaymentMixin:
     - ``self.project`` — 当前项目对象
     - ``self._save_data()`` — 触发持久化保存
     """
+
+    def _assert_host_contract(self):
+        """运行时检查宿主是否满足 Mixin 契约。"""
+        assert hasattr(self, 'project'), (
+            f"{type(self).__name__} 宿主必须提供 project 属性"
+        )
+        assert hasattr(self, '_save_data'), (
+            f"{type(self).__name__} 宿主必须提供 _save_data() 方法"
+        )
 
     # ── UI 构建 ──────────────────────────────────────────────────────
     def _build_engineering_payment_tab(self):
@@ -45,20 +54,30 @@ class EngineeringPaymentMixin:
         scroll.setWidget(outer)
         root_vbox.addWidget(scroll)
 
-        outer_layout = QVBoxLayout(outer)
-        outer_layout.setContentsMargins(12, 12, 12, 12)
-        outer_layout.setSpacing(10)
+        self._eng_outer_layout = QVBoxLayout(outer)
+        self._eng_outer_layout.setContentsMargins(12, 12, 12, 12)
+        self._eng_outer_layout.setSpacing(10)
 
-        # ── 付款基本信息 ──
-        gb_base = QGroupBox("付款基本信息")
-        fl_base = QFormLayout(gb_base)
-        fl_base.setSpacing(8)
+        self._create_eng_widgets()
+        self._eng_outer_layout.addWidget(self._build_eng_base_group())
+        self._eng_outer_layout.addWidget(self._build_eng_table_group())
+        self._eng_outer_layout.addWidget(self._build_eng_summary_group())
+        self._eng_outer_layout.addLayout(self._build_eng_export_row())
 
+        self._init_eng_batch_helper()
+        self._connect_eng_signals()
+
+        return root_w
+
+    def _create_eng_widgets(self):
+        """创建工程付款所有控件。"""
         self.pay_proj_name = QLineEdit()
         self.pay_proj_name.setPlaceholderText("将自动同步当前项目名称")
+
         self.pay_panel_count = QSpinBox()
         self.pay_panel_count.setRange(0, 99999)
         self.pay_panel_count.setToolTip("光伏板总数量（块）")
+
         self.pay_unit_price = QDoubleSpinBox()
         self.pay_unit_price.setRange(0, 99999)
         self.pay_unit_price.setDecimals(2)
@@ -83,19 +102,6 @@ class EngineeringPaymentMixin:
         self.pay_bank_no = QLineEdit()
         self.pay_bank_no.setPlaceholderText("银行账号")
 
-        fl_base.addRow("项目名称", self.pay_proj_name)
-        fl_base.addRow("光伏板数量（块）", self.pay_panel_count)
-        fl_base.addRow("光伏板单价（元/块）", self.pay_unit_price)
-        fl_base.addRow("💰 合同总价", self.pay_total_label)
-        fl_base.addRow("收款公司名称", self.pay_company)
-        fl_base.addRow("税号", self.pay_tax_no)
-        fl_base.addRow("开户行", self.pay_bank)
-        fl_base.addRow("银行账号", self.pay_bank_no)
-
-        # ── 付款批次明细 ──
-        gb_table = QGroupBox("付款批次明细（进度款 / 结算款 / 质保金）")
-        table_layout = QVBoxLayout(gb_table)
-
         self.payment_table = QTableWidget()
         self.payment_table.setColumnCount(8)
         self.payment_table.setHorizontalHeaderLabels([
@@ -110,22 +116,11 @@ class EngineeringPaymentMixin:
         self.payment_table.setAlternatingRowColors(True)
         self.payment_table.setMinimumHeight(180)
 
-        btn_row1 = QHBoxLayout()
         self.btn_add_pay = QPushButton("➕ 新增批次")
         self.btn_edit_pay = QPushButton("✏️ 编辑批次")
         self.btn_del_pay = QPushButton("🗑️ 删除批次", objectName="danger")
         self.btn_save_pay = QPushButton("💾 保存付款信息")
-        btn_row1.addWidget(self.btn_add_pay)
-        btn_row1.addWidget(self.btn_edit_pay)
-        btn_row1.addWidget(self.btn_del_pay)
-        btn_row1.addStretch()
-        btn_row1.addWidget(self.btn_save_pay)
-        table_layout.addWidget(self.payment_table)
-        table_layout.addLayout(btn_row1)
-
-        # ── 付款汇总 ──
-        gb_summary = QGroupBox("付款汇总")
-        sum_layout = QHBoxLayout(gb_summary)
+        self.btn_export_pay = QPushButton("📊 导出付款明细 Excel")
 
         self.pay_sum_total = QLabel("合同总价：\n0.00 元")
         self.pay_sum_paid = QLabel("已付总计：\n0.00 元")
@@ -135,6 +130,39 @@ class EngineeringPaymentMixin:
         self.pay_sum_progress.setValue(0)
         self.pay_sum_progress.setFormat("已付 %p%")
         self.pay_sum_progress.setFixedHeight(24)
+
+    def _build_eng_base_group(self) -> QGroupBox:
+        gb = QGroupBox("付款基本信息")
+        fl = QFormLayout(gb)
+        fl.setSpacing(8)
+        fl.addRow("项目名称", self.pay_proj_name)
+        fl.addRow("光伏板数量（块）", self.pay_panel_count)
+        fl.addRow("光伏板单价（元/块）", self.pay_unit_price)
+        fl.addRow("💰 合同总价", self.pay_total_label)
+        fl.addRow("收款公司名称", self.pay_company)
+        fl.addRow("税号", self.pay_tax_no)
+        fl.addRow("开户行", self.pay_bank)
+        fl.addRow("银行账号", self.pay_bank_no)
+        return gb
+
+    def _build_eng_table_group(self) -> QGroupBox:
+        gb = QGroupBox("付款批次明细（进度款 / 结算款 / 质保金）")
+        layout = QVBoxLayout(gb)
+
+        btn_row = QHBoxLayout()
+        btn_row.addWidget(self.btn_add_pay)
+        btn_row.addWidget(self.btn_edit_pay)
+        btn_row.addWidget(self.btn_del_pay)
+        btn_row.addStretch()
+        btn_row.addWidget(self.btn_save_pay)
+
+        layout.addWidget(self.payment_table)
+        layout.addLayout(btn_row)
+        return gb
+
+    def _build_eng_summary_group(self) -> QGroupBox:
+        gb = QGroupBox("付款汇总")
+        sum_layout = QHBoxLayout(gb)
 
         for lbl in [self.pay_sum_total, self.pay_sum_paid, self.pay_sum_remain]:
             lbl.setAlignment(Qt.AlignCenter)
@@ -146,21 +174,19 @@ class EngineeringPaymentMixin:
         sum_col.addWidget(QLabel("付款进度"))
         sum_col.addWidget(self.pay_sum_progress)
         sum_layout.addLayout(sum_col)
+        return gb
 
-        btn_row2 = QHBoxLayout()
-        self.btn_export_pay = QPushButton("📊 导出付款明细 Excel")
-        btn_row2.addStretch()
-        btn_row2.addWidget(self.btn_export_pay)
+    def _build_eng_export_row(self) -> QHBoxLayout:
+        row = QHBoxLayout()
+        row.addStretch()
+        row.addWidget(self.btn_export_pay)
+        return row
 
-        outer_layout.addWidget(gb_base)
-        outer_layout.addWidget(gb_table)
-        outer_layout.addWidget(gb_summary)
-        outer_layout.addLayout(btn_row2)
-
-        # ── 初始化 PaymentBatchHelper ──
+    def _init_eng_batch_helper(self):
+        """初始化 PaymentBatchHelper。"""
         self._pay_batch = PaymentBatchHelper(
             parent=self,
-            records_key="payments",
+            payment_type="engineering",
             table_widget=self.payment_table,
             get_total=self._get_pay_total,
             summary_labels={
@@ -172,7 +198,8 @@ class EngineeringPaymentMixin:
             dialog_cls=PaymentDialog,
         )
 
-        # 信号连接
+    def _connect_eng_signals(self):
+        """连接工程付款控件信号。"""
         self.pay_panel_count.valueChanged.connect(self._calc_pay_total)
         self.pay_unit_price.valueChanged.connect(self._calc_pay_total)
         self.btn_add_pay.clicked.connect(self._pay_batch.add_record)
@@ -180,8 +207,6 @@ class EngineeringPaymentMixin:
         self.btn_del_pay.clicked.connect(self._pay_batch.delete_record)
         self.btn_save_pay.clicked.connect(self.save_payment_info)
         self.btn_export_pay.clicked.connect(self.export_payment_excel)
-
-        return root_w
 
     # ── 计算与刷新 ──────────────────────────────────────────────────
     def _get_pay_total(self):
@@ -194,6 +219,7 @@ class EngineeringPaymentMixin:
 
     # ── 数据加载与保存 ──────────────────────────────────────────────
     def load_payment_data(self):
+        self._assert_host_contract()
         if not self.project:
             return
         p = self.project
@@ -208,7 +234,8 @@ class EngineeringPaymentMixin:
         self._calc_pay_total()
         self._pay_batch.refresh_table()
 
-    def save_payment_info(self):
+    def save_payment_info(self, silent=False):
+        self._assert_host_contract()
         if not self.project:
             show_warning_message(self, "选择项目", "请先选择项目！")
             return
@@ -223,7 +250,8 @@ class EngineeringPaymentMixin:
             "bank_no": self.pay_bank_no.text(),
         }
         self._save_data()
-        show_success_message(self, "保存成功", "付款信息已保存！")
+        if not silent:
+            show_success_message(self, "保存成功", "付款信息已保存！")
 
     # ── Excel 导出 ──────────────────────────────────────────────────
     def export_payment_excel(self):
@@ -245,7 +273,8 @@ class EngineeringPaymentMixin:
         bank = pay_info.get("bank", "")
         bank_no = pay_info.get("bank_no", "")
         total = panel_count * unit_price
-        records = getattr(p, 'payments', [])
+        from db import get_payments as _get_pay
+        records = _get_pay(p.name, "engineering")
 
         path, _ = QFileDialog.getSaveFileName(
             self, "保存付款明细",
@@ -256,137 +285,80 @@ class EngineeringPaymentMixin:
             return
 
         try:
+            from tabs.payment.payment_excel_helper import (
+                write_payment_sheet, PaymentSheetSpec,
+                InfoRowSpec, InfoLabel, InfoFree, TotalSpec, SignatureSpec, SigCell,
+            )
             import openpyxl
-            from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
             wb = openpyxl.Workbook()
             ws = wb.active
-            ws.title = "付款明细"
 
-            hf = make_header_fill("BDD7EE")
-            tf = make_title_fill("2F75B6")
-            thin = Side(style="thin", color="000000")
-            border_all = Border(left=thin, right=thin, top=thin, bottom=thin)
-
-            # 标题行
-            ws.merge_cells("A1:H1")
-            c = ws["A1"]
-            c.value = "光伏项目施工队分批次付款明细表"
-            c.font = FONT_TITLE
-            c.fill = tf
-            c.alignment = ALIGN_CENTER
-            ws.row_dimensions[1].height = 40
-
-            # 项目信息行
-            info_row = 3
-            ws.cell(row=info_row, column=1, value="项目名称：").font = FONT_BOLD
-            ws.cell(row=info_row, column=1).alignment = Alignment(horizontal="right", vertical="center")
-            ws.merge_cells(f"B{info_row}:C{info_row}")
-            ws.cell(row=info_row, column=2, value=proj_name).alignment = ALIGN_LEFT
-
-            ws.cell(row=info_row, column=4, value="光伏板数量：").font = FONT_BOLD
-            ws.cell(row=info_row, column=4).alignment = Alignment(horizontal="right", vertical="center")
-            ws.cell(row=info_row, column=5, value=f"{panel_count} 块").alignment = ALIGN_LEFT
-
-            ws.cell(row=info_row, column=6, value="单价：").font = FONT_BOLD
-            ws.cell(row=info_row, column=6).alignment = Alignment(horizontal="right", vertical="center")
-            ws.cell(row=info_row, column=7, value=f"{unit_price:.2f} 元/块").alignment = ALIGN_LEFT
-            ws.cell(row=info_row, column=8, value=f"总价：{total:,.2f} 元").font = FONT_BOLD
-            ws.row_dimensions[4].height = 8
-
-            # 表头
-            headers = ["序号", "付款批次", "支付比例", "应付款金额（元）",
-                       "实际付款金额（元）", "付款日期", "付款状态", "备注"]
-            for col, h in enumerate(headers, 1):
-                c = ws.cell(row=5, column=col, value=h)
-                c.font = FONT_BOLD
-                c.fill = hf
-                c.alignment = ALIGN_CENTER
-                c.border = border_all
-            ws.row_dimensions[5].height = 28
-
-            # 数据行
             paid_sum = 0
-            row_num = 6
+            data_rows = []
             for idx, rec in enumerate(records, 1):
                 ratio = rec.get("ratio", 0) / 100
                 due = total * ratio
                 paid = rec.get("paid_amount", 0) or 0
                 paid_sum += paid
                 status = "已付清" if paid >= due and due > 0 else ("未付" if paid == 0 else "部分付")
-
-                vals = [
+                data_rows.append([
                     idx, rec.get("batch_name", ""), ratio, due,
-                    paid if paid > 0 else 0, rec.get("pay_date", ""),
-                    status, rec.get("remark", ""),
-                ]
-                for col, val in enumerate(vals, 1):
-                    c = ws.cell(row=row_num, column=col, value=val)
-                    c.font = FONT_NORMAL
-                    c.border = border_all
-                    c.alignment = ALIGN_CENTER
-                    if col == 3:
-                        c.number_format = "0.00%"
-                    elif col in (4, 5):
-                        c.number_format = '#,##0.00'
-                row_num += 1
+                    paid if paid > 0 else 0, rec.get("pay_date", ""), status, rec.get("remark", ""),
+                ])
 
-            # 合计行
-            for col in range(1, 9):
-                ws.cell(row=row_num, column=col).fill = hf
-                ws.cell(row=row_num, column=col).border = border_all
-            ws.cell(row=row_num, column=1, value="合计").font = FONT_BOLD
-            ws.cell(row=row_num, column=1).alignment = ALIGN_CENTER
-            ws.cell(row=row_num, column=4, value=total).font = FONT_BOLD
-            ws.cell(row=row_num, column=4).number_format = "#,##0.00"
-            ws.cell(row=row_num, column=4).alignment = ALIGN_CENTER
-            ws.cell(row=row_num, column=5, value=paid_sum).font = FONT_BOLD
-            ws.cell(row=row_num, column=5).number_format = "#,##0.00"
-            ws.cell(row=row_num, column=5).alignment = ALIGN_CENTER
-            row_num += 2
-
-            # 签字区
-            ws.row_dimensions[row_num].height = 25
-            ws.cell(row=row_num, column=1, value="公司名称：").font = FONT_BOLD
-            ws.cell(row=row_num, column=1).alignment = Alignment(horizontal="right", vertical="center")
-            ws.merge_cells(f"B{row_num}:D{row_num}")
-            ws.cell(row=row_num, column=2, value=company).alignment = ALIGN_LEFT
-            ws.cell(row=row_num, column=2).border = border_all
-            ws.cell(row=row_num, column=5, value="税号：").font = FONT_BOLD
-            ws.cell(row=row_num, column=5).alignment = Alignment(horizontal="right", vertical="center")
-            ws.merge_cells(f"F{row_num}:H{row_num}")
-            ws.cell(row=row_num, column=6, value=tax_no).alignment = ALIGN_LEFT
-            ws.cell(row=row_num, column=6).border = border_all
-
-            row_num += 1
-            ws.row_dimensions[row_num].height = 25
-            ws.cell(row=row_num, column=1, value="开户行：").font = FONT_BOLD
-            ws.cell(row=row_num, column=1).alignment = Alignment(horizontal="right", vertical="center")
-            ws.merge_cells(f"B{row_num}:D{row_num}")
-            ws.cell(row=row_num, column=2, value=bank).alignment = ALIGN_LEFT
-            ws.cell(row=row_num, column=2).border = border_all
-            ws.cell(row=row_num, column=5, value="银行账号：").font = FONT_BOLD
-            ws.cell(row=row_num, column=5).alignment = Alignment(horizontal="right", vertical="center")
-            ws.merge_cells(f"F{row_num}:H{row_num}")
-            ws.cell(row=row_num, column=6, value=bank_no).alignment = ALIGN_LEFT
-            ws.cell(row=row_num, column=6).border = border_all
-
-            row_num += 2
-            ws.merge_cells(f"A{row_num}:B{row_num}")
-            ws.cell(row=row_num, column=1, value="工程公司签字：").font = FONT_BOLD
-            ws.cell(row=row_num, column=1).alignment = ALIGN_LEFT
-            ws.merge_cells(f"C{row_num}:D{row_num}")
-            ws.cell(row=row_num, column=3, value="施工经理签字：").font = FONT_BOLD
-            ws.cell(row=row_num, column=3).alignment = ALIGN_LEFT
-            ws.merge_cells(f"E{row_num}:H{row_num}")
-            ws.cell(row=row_num, column=5, value="项目经理签字：").font = FONT_BOLD
-            ws.cell(row=row_num, column=5).alignment = ALIGN_LEFT
-            ws.row_dimensions[row_num].height = 30
-
-            col_widths = [6, 14, 12, 18, 16, 16, 10, 16]
-            for i, w in enumerate(col_widths, 1):
-                ws.column_dimensions[get_column_letter(i)].width = w
-
+            spec = PaymentSheetSpec(
+                sheet_name="付款明细",
+                title_text="光伏项目施工队分批次付款明细表",
+                title_fill="2F75B6",
+                header_fill="BDD7EE",
+                title_cols=8,
+                title_height=40,
+                header_row=5,
+                info=InfoRowSpec(
+                    row=3,
+                    fields=[
+                        InfoLabel("项目名称：", col=1, value=proj_name, value_col=2, value_merge_to=3),
+                        InfoLabel("光伏板数量：", col=4, value=f"{panel_count} 块", value_col=5),
+                        InfoLabel("单价：", col=6, value=f"{unit_price:.2f} 元/块", value_col=7),
+                        InfoFree(f"总价：{total:,.2f} 元", col=8, bold=True),
+                    ],
+                    spacer_row=4,
+                    spacer_height=8,
+                ),
+                headers=["序号", "付款批次", "支付比例", "应付款金额（元）",
+                         "实际付款金额（元）", "付款日期", "付款状态", "备注"],
+                rows=data_rows,
+                data_number_formats={3: "0.00%", 4: "#,##0.00", 5: "#,##0.00"},
+                total=TotalSpec(
+                    values=[(4, total, "#,##0.00"), (5, paid_sum, "#,##0.00")],
+                    fill_cols=list(range(1, 9)),
+                ),
+                signature=SignatureSpec(
+                    blocks=[
+                        (10, [
+                            SigCell("公司名称：", 1, 1, align_h="right", border=False),
+                            SigCell(company, 2, 4, align_h="left", border=True),
+                            SigCell("税号：", 5, 5, align_h="right", border=False),
+                            SigCell(tax_no, 6, 8, align_h="left", border=True),
+                        ]),
+                        (11, [
+                            SigCell("开户行：", 1, 1, align_h="right", border=False),
+                            SigCell(bank, 2, 4, align_h="left", border=True),
+                            SigCell("银行账号：", 5, 5, align_h="right", border=False),
+                            SigCell(bank_no, 6, 8, align_h="left", border=True),
+                        ]),
+                        (13, [
+                            SigCell("工程公司签字：", 1, 2, align_h="left", border=False),
+                            SigCell("施工经理签字：", 3, 4, align_h="left", border=False),
+                            SigCell("项目经理签字：", 5, 8, align_h="left", border=False),
+                        ]),
+                    ],
+                    row_heights={10: 25, 11: 25, 13: 30},
+                ),
+                col_widths=[6, 14, 12, 18, 16, 16, 10, 16],
+            )
+            write_payment_sheet(ws, spec)
             wb.save(path)
             show_success_message(self, "导出成功", f"付款明细已导出：\n{path}")
             os.startfile(path)

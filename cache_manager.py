@@ -134,10 +134,13 @@ def cache(ttl: int = 300):
                  传 0 表示使用临时缓存（程序运行期间有效，不过期）。
     """
     def decorator(func: Callable) -> Callable:
-        cm = CacheManager()
-
         def wrapper(*args, **kwargs):
-            key_parts = [func.__name__]
+            # 每次取「当前」单例，而非装饰期捕获的引用。
+            # 否则外部（如某测试 autouse fixture）把 CacheManager._instance 置 None 后，
+            # 重建的新单例虽被 temp_db.clear() 清空，装饰器手里仍是旧实例，
+            # 旧缓存永不失效 → 跨测试缓存污染（见 test_device_tab_ui 全量跑 rowCount=0）。
+            cm = CacheManager()
+            key_parts = [f"{func.__module__}.{func.__qualname__}"]
             for arg in args:
                 key_parts.append(str(arg))
             for k, v in sorted(kwargs.items()):

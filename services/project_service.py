@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 项目数据服务 — ProjectService
 从 main.py PVAllInOne 提取的数据持久化与项目操作逻辑
@@ -15,18 +14,44 @@ import os
 import json
 import shutil
 import logging
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 
 from models import Project
-from config import ROOT_PATH, BACKUP_PATH, DATA_FILE
+from config import ROOT_PATH, BACKUP_PATH, DATA_FILE, DB_NAME, INVENTORY_DB_NAME, PROJECT_ROOT
+from services.kanban_service import list_all as _kanban_list_all
+from services.kanban_engine import STATUS_DONE, STATUS_DOING
+from cache_manager import cache
 
-# 项目根目录（config 包的父目录）
-_PROJECT_BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+@dataclass
+class ProjectCostData:
+    """项目成本数据的结构化聚合（深模块打包，避免 tabs 层裸调 4 次 db）"""
+    project_name: str
+    materials_summary: List[Dict[str, Any]] = field(default_factory=list)
+    material_total: float = 0.0
+    materials_detail: List[Dict[str, Any]] = field(default_factory=list)
+    eng_payments: List[Dict[str, Any]] = field(default_factory=list)
+    inter_payments: List[Dict[str, Any]] = field(default_factory=list)
+    misc_payments: List[Dict[str, Any]] = field(default_factory=list)
+
+# 项目根目录统一走 config.PROJECT_ROOT（避免重复计算根目录）
 from event_bus import EventBus
 from logging_config import log_exception
 
 logger = logging.getLogger(__name__)
+
+
+def get_projects_names() -> List[str]:
+    """轻量获取全部项目名。
+
+    UI（库存 tab 下拉框等）只需项目名时调用本函数，
+    避免每次 new ProjectService() 全量反序列化全部 Project 对象。
+    内部走 db.projects.list_projects()（仅 SELECT id/name，开销极小）。
+    """
+    from db import projects as _db_projects
+    return [p["name"] for p in _db_projects.list_projects()]
 
 
 class ProjectService:
@@ -34,27 +59,58 @@ class ProjectService:
 
     def __init__(self):
         self._project_index: Dict[str, Project] = {}
+        self._load_error: Optional[str] = None  # DB 加载失败信息（None=成功/真无数据）
         self.projects: List[Project] = self.load_data()
 
     # ====================== 数据加载/保存 ======================
 
+    @staticmethod
+    def _sync_progress_info_from_kanban(projects: List[Project]) -> None:
+        """从看板（7 阶段）派生每个 Project 的 progress_info 布尔字段。
+
+        单一事实来源：项目信息 Tab 已删除进度卡片，原由 UI 触发的同步改为
+        加载时统一派生。批量走 kanban_service.list_all() 避免 N+1。
+        """
+        if not projects:
+            return
+        try:
+            all_kb = _kanban_list_all()
+        except Exception as e:  # kanban 表未就绪时静默跳过
+            logger.debug("kanban list_all 失败，跳过 progress_info 派生: %s", e)
+            return
+        for p in projects:
+            kb = all_kb.get(p.name)
+            if not kb:
+                continue
+            stages = kb.get("stages", {})
+            if not stages:
+                continue
+            p.progress_info.is_completed = all(v == STATUS_DONE for v in stages.values())
+            p.progress_info.is_progress = any(v == STATUS_DOING for v in stages.values())
+
     @log_exception(suppress=True, default_return=[])
     def load_data(self) -> List[Project]:
         """从 SQLite 加载项目数据，首次启动时自动迁移旧 JSON"""
-        from db import list_projects, load_project, save_project  # type: ignore[import-untyped]
+        from db import (list_projects_full, save_project,
+                        clear_last_db_error, get_last_db_error)  # type: ignore[import-untyped]
 
-        db_projects: List[Dict[str, Any]] = list_projects()
-        if db_projects:
+        # 清除上一次 DB 错误信号后加载；DB 层异常会被 _db_error_handler 吞成
+        # 默认值并记录到 last_db_error，供上层区分「真无数据」vs「加载失败」（R2-A）
+        clear_last_db_error()
+        full = list_projects_full()
+        if full:
             projects = []
-            for item in db_projects:
-                data = load_project(item['id'])
+            for item in full:
+                data = item.get('data')
                 if data:
                     projects.append(Project.from_dict(data))
             self._project_index = {p.name.lower(): p for p in projects}
+            self._sync_progress_info_from_kanban(projects)
+            self._load_error = get_last_db_error()
             return projects
 
         # SQLite 为空，尝试从旧 JSON 迁移
-        json_path = os.path.join(_PROJECT_BASE_DIR, DATA_FILE)
+        json_path = os.path.join(PROJECT_ROOT, DATA_FILE)
         if os.path.exists(json_path):
             with open(json_path, 'r', encoding='utf-8') as f:
                 json_data = json.load(f)
@@ -69,17 +125,27 @@ class ProjectService:
             shutil.move(json_path, backup_path)
 
             self._project_index = {p.name.lower(): p for p in projects}
+            self._sync_progress_info_from_kanban(projects)
+            self._load_error = get_last_db_error()
             return projects
 
+        self._load_error = get_last_db_error()
         return []
 
     @log_exception(suppress=False)
     def save_data(self) -> None:
-        """保存所有项目到 SQLite，同步清理已删除项目"""
-        from db import save_project, list_projects, delete_project as db_delete
+        """保存所有项目到 SQLite，同步清理已删除项目。
 
-        for p in self.projects:
-            save_project(p.name, p.name, p.to_dict())
+        批量写入走 db.save_projects（单连接单事务，整体原子），
+        避免旧实现逐条 commit 导致的"部分落库"风险（P1 止血）。
+        """
+        from db import save_projects, list_projects, delete_project as db_delete
+
+        # 单事务批量 upsert
+        save_projects([
+            {'id': p.name, 'name': p.name, 'data': p.to_dict()}
+            for p in self.projects
+        ])
 
         # 清理 DB 中已不在内存列表的项目
         current_names = {p.name for p in self.projects}
@@ -130,6 +196,16 @@ class ProjectService:
 
     # ====================== 备份/恢复 ======================
 
+    def _copy_databases(self, backup_dir: str) -> None:
+        """将主数据库与库存数据库复制到指定备份目录"""
+        os.makedirs(backup_dir, exist_ok=True)
+        db_path = os.path.join(PROJECT_ROOT, DB_NAME)
+        if os.path.exists(db_path):
+            shutil.copy2(db_path, os.path.join(backup_dir, DB_NAME))
+        inv_path = os.path.join(PROJECT_ROOT, INVENTORY_DB_NAME)
+        if os.path.exists(inv_path):
+            shutil.copy2(inv_path, os.path.join(backup_dir, INVENTORY_DB_NAME))
+
     @log_exception(suppress=False)
     def manual_backup(self) -> Optional[str]:
         """创建手动备份，返回备份目录路径"""
@@ -137,22 +213,13 @@ class ProjectService:
             BACKUP_PATH,
             f"手动备份_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         )
-        os.makedirs(backup_dir, exist_ok=True)
-
-        db_path = os.path.join(_PROJECT_BASE_DIR, "pv_data.db")
-        if os.path.exists(db_path):
-            shutil.copy2(db_path, os.path.join(backup_dir, "pv_data.db"))
-
-        inv_path = os.path.join(_PROJECT_BASE_DIR, "inventory.db")
-        if os.path.exists(inv_path):
-            shutil.copy2(inv_path, os.path.join(backup_dir, "inventory.db"))
-
+        self._copy_databases(backup_dir)
         return backup_dir
 
     @log_exception(suppress=False)
     def restore_backup(self, backup_dir: str) -> bool:
         """从备份恢复数据，返回是否成功"""
-        db_file = os.path.join(backup_dir, "pv_data.db")
+        db_file = os.path.join(backup_dir, DB_NAME)
         if not os.path.exists(db_file):
             logger.error(f"备份目录中未找到数据库文件: {db_file}")
             return False
@@ -160,14 +227,14 @@ class ProjectService:
         from db import close_pool
         close_pool()
 
-        shutil.copy2(db_file, os.path.join(_PROJECT_BASE_DIR, "pv_data.db"))
-        inv_file = os.path.join(backup_dir, "inventory.db")
+        shutil.copy2(db_file, os.path.join(PROJECT_ROOT, DB_NAME))
+        inv_file = os.path.join(backup_dir, INVENTORY_DB_NAME)
         if os.path.exists(inv_file):
-            shutil.copy2(inv_file, os.path.join(_PROJECT_BASE_DIR, "inventory.db"))
+            shutil.copy2(inv_file, os.path.join(PROJECT_ROOT, INVENTORY_DB_NAME))
 
         # 重新加载数据
         self.projects = self.load_data()
-        EventBus.instance().projects_list = self.projects
+        EventBus.instance().projects_updated.emit(self.projects)
         return True
 
     # ====================== 数据库维护 ======================
@@ -178,23 +245,14 @@ class ProjectService:
             BACKUP_PATH,
             f"数据库备份_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         )
-        os.makedirs(backup_dir, exist_ok=True)
-        # 备份主数据库
-        db_path = os.path.join(_PROJECT_BASE_DIR, "pv_data.db")
-        if os.path.exists(db_path):
-            shutil.copy2(db_path, os.path.join(backup_dir, "pv_data.db"))
-        # 兼容旧版 inventory.db（可能已迁移不存在）
-        inv_path = os.path.join(_PROJECT_BASE_DIR, "inventory.db")
-        if os.path.exists(inv_path):
-            shutil.copy2(inv_path, os.path.join(backup_dir, "inventory.db"))
+        self._copy_databases(backup_dir)
         return backup_dir
 
     @log_exception(suppress=True, default_return=False)
     def check_database_integrity(self) -> bool:
         """检查数据库完整性"""
-        from db import get_pool
-        pool = get_pool()
-        with pool.connection() as conn:
+        from db import get_connection
+        with get_connection() as conn:
             conn.execute("SELECT COUNT(*) FROM projects")
         return True
 
@@ -213,31 +271,36 @@ class ProjectService:
 
     # ====================== 项目级数据查询 ======================
 
+    @staticmethod
+    @cache(ttl=120)
+    def get_project_cost_data(project_name: str) -> ProjectCostData:
+        """获取项目成本全量数据的结构化聚合（深模块打包）。
+
+        加 TTL 缓存：同一项目 120s 内复用，避免成本 Tab 每次
+        渲染重复聚合（约 18 次查询）。缓存随主窗口保存数据
+        （EventBus.cache_clear_requested）统一失效，不会展示陈旧值。
+        """
+        from db import (
+            get_project_materials_summary,
+            get_project_material_total,
+            get_project_materials_detail,
+            get_payments,
+            PAY_TYPE_ENGINEERING,
+            PAY_TYPE_INTERMEDIARY,
+            PAY_TYPE_MISC,
+        )
+        return ProjectCostData(
+            project_name=project_name,
+            materials_summary=get_project_materials_summary(project_name),
+            material_total=get_project_material_total(project_name),
+            materials_detail=get_project_materials_detail(project_name),
+            eng_payments=get_payments(project_name, PAY_TYPE_ENGINEERING),
+            inter_payments=get_payments(project_name, PAY_TYPE_INTERMEDIARY),
+            misc_payments=get_payments(project_name, PAY_TYPE_MISC),
+        )
+
     def get_project_path(self, project: Project) -> str:
         """获取项目文件目录路径（自动过滤文件名非法字符）"""
         from utils import remove_invalid_chars
         return os.path.join(ROOT_PATH, remove_invalid_chars(project.name)) if project else ""
 
-    @staticmethod
-    def get_materials_stats() -> Dict[str, Any]:
-        """获取库存统计（总库存数 + 预警数），供仪表盘使用"""
-        from db import get_materials_stats
-        return get_materials_stats()
-
-    @staticmethod
-    def get_project_materials_summary(project_id: int) -> List[Dict[str, Any]]:
-        """获取项目材料成本汇总"""
-        from db import get_project_materials_summary
-        return get_project_materials_summary(project_id)
-
-    @staticmethod
-    def get_project_materials_detail(project_id: int) -> List[Dict[str, Any]]:
-        """获取项目材料明细"""
-        from db import get_project_materials_detail
-        return get_project_materials_detail(project_id)
-
-    @staticmethod
-    def get_project_material_total(project_id: int) -> float:
-        """获取项目材料总金额"""
-        from db import get_project_material_total
-        return get_project_material_total(project_id)

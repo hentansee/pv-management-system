@@ -20,8 +20,8 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 
 from tabs.base_tab import BaseTab
-from db import get_material, get_project_materials_detail, get_project_material_total
 from services.inventory_service import InventoryService
+from services.project_service import ProjectService
 from utils import show_warning_message, show_success_message, confirm_action
 from event_bus import EventBus
 
@@ -191,6 +191,7 @@ class DeviceTab(BaseTab):
                 # 查单位
                 unit = "个"
                 try:
+                    from db import get_material
                     row = get_material(mat["code"])
                     if row:
                         unit = row.get("unit", "个") or "个"
@@ -365,7 +366,8 @@ class DeviceTab(BaseTab):
             self.total_label.setText("物料合计: ¥0.00")
             return
 
-        rows = get_project_materials_detail(self.project.name)
+        cost_data = ProjectService.get_project_cost_data(self.project.name)
+        rows = cost_data.materials_detail
         self.bom_table.setRowCount(len(rows))
 
         for i, r in enumerate(rows):
@@ -392,7 +394,7 @@ class DeviceTab(BaseTab):
 
             self.bom_table.setItem(i, 8, QTableWidgetItem(r.get("batch", "") or ""))
 
-        total = get_project_material_total(self.project.name)
+        total = cost_data.material_total
         self.total_label.setText(f"物料合计: ¥{total:,.2f}")
 
     # ──────── BaseTab 接口 ────────
@@ -407,7 +409,3 @@ class DeviceTab(BaseTab):
         self.bom_table.setRowCount(0)
         self._clear_form()
         self.total_label.setText("物料合计: ¥0.00")
-
-    def set_project(self, project):
-        self.project = project
-        self.load_data()
